@@ -1,0 +1,62 @@
+\section{Introduction}\label{sec:1}
+
+Chest radiography is the most frequently performed imaging examination, and reading it is a
+high-volume task in which subtle findings are easily missed. Since the release of NIH
+ChestX-ray14~\cite{wang}, automated multi-label classification of 14 thoracic findings has become a
+standard benchmark for medical deep learning. The dominant recipe, popularised by
+CheXNet~\cite{chexnet}, fine-tunes an ImageNet-pretrained convolutional network end-to-end on the
+target data. On the official test split this recipe has improved from 0.745 mean AUROC~\cite{wang}
+to 0.807--0.823~\cite{guendel,sdfn,dualchexnet,swinchex}.
+
+Two properties of this recipe limit it. First, every change to the preprocessing, the head or the
+loss retrains all weights of the network, so the pretrained representation is rewritten for each
+configuration and a systematic comparison of design choices is laborious. Second, the network ends
+in global average pooling, so each image is reduced to one vector before classification, although
+many findings --- a nodule, a small pneumothorax, a blunted costophrenic angle --- occupy a small
+part of the image.
+
+Self-supervised foundation models trained on large collections of chest radiographs, such as
+RAD-DINO~\cite{raddino} and CheXFound~\cite{chexfound}, offer an alternative: the encoder can be
+kept frozen and used as a feature extractor, and only a light classifier is trained. Earlier work
+showed that frozen chest X-ray embeddings can be reused to build classifiers for new
+tasks~\cite{sellergren}. However, most frozen-encoder pipelines classify from the global CLS token,
+and recent evidence shows that a CLS-token linear probe can lose the signal of small lesions almost
+entirely, whereas patch tokens retain it~\cite{smallsig}.
+
+Despite this, frozen foundation models have rarely been evaluated on the official ChestX-ray14 split
+together with a head that reads their patch tokens. CheXFound proposes such a head (GLoRI) but
+reports CXR-LT and CheXpert results rather than ChestX-ray14~\cite{chexfound}; an attention-pooling
+adapter on a frozen RAD-DINO has been analysed on MIMIC-CXR~\cite{gupta}. In our own first version
+of this project, a frozen RAD-DINO with an MLP head on the CLS token reached 0.802, significantly
+below fine-tuning (0.808), and lung cropping --- a common way to focus the model on the relevant
+region --- did not close the gap, because RAD-DINO's CLS token is almost invariant to the crop.
+
+To overcome these limitations, we develop Crop-then-Embed (Figure~\ref{fig:overview}). Our contributions are:
+
+\begin{itemize}
+  \item{} \textbf{Reusable token cache. }A frozen RAD-DINO encoder is run once per dataset, and its
+      CLS token and an 8\ensuremath{\times}8 grid of average-pooled patch tokens are stored as a
+      65\ensuremath{\times}768 half-precision array per image. Every later experiment reads only
+      this cache, so the head can be retrained with new seeds, settings or label sets without
+      running the encoder again.
+  \item{} \textbf{Label-query attention head. }Following query-based multi-label
+      decoders~\cite{mldecoder,q2l}, each finding owns a learned query vector that cross-attends to
+      the 64 patch tokens, followed by a feed-forward block, a per-label classifier and a linear
+      skip path from the CLS token. The head has 0.76 M parameters and produces one attention map
+      per finding.
+  \item{} \textbf{Strict, reproducible evaluation. }All results use the official NIH test split with
+      patient-wise validation, three seeds, bootstrap confidence intervals and paired bootstrap
+      tests. Models trained on NIH are applied unchanged to VinDr-CXR~\cite{vindr}, and the same
+      head is trained on CheXFound tokens to test whether the result depends on the encoder.
+\end{itemize}
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.68\linewidth]{figures/overview.png}
+  \caption{Overview of Crop-then-Embed. Stage I (frozen, run once per dataset) optionally crops the
+  lungs, encodes the image with RAD-DINO and caches the CLS token together with
+  8\ensuremath{\times}8 pooled patch tokens. Stage II (the only trained part) is the label-query
+  attention head: 14 learned queries cross-attend to the patch tokens and are combined with a linear
+  skip from the CLS token to give one probability per finding.}
+  \label{fig:overview}
+\end{figure*}

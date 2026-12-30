@@ -20,10 +20,12 @@ import zipfile
 STYLE = (sys.argv[1] if len(sys.argv) > 1 else "arxiv").lower()
 assert STYLE in ("arxiv", "ieee"), STYLE
 IEEE = STYLE == "ieee"
+PUBLIC = "public" in [a.lower() for a in sys.argv[2:]]      # repo copy: paper/<style>/, no e-mails, no zip
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = open(os.path.join(HERE, "build_paper_arxiv.py"), encoding="utf-8").read()
-OUT = os.path.join(HERE, "overleaf_ieee" if IEEE else "overleaf")
-ZIP = os.path.join(HERE, "CropEmbed_overleaf_IEEE.zip" if IEEE else "CropEmbed_overleaf.zip")
+OUT = (os.path.join(HERE, "..", "paper", STYLE) if PUBLIC
+       else os.path.join(HERE, "overleaf_ieee" if IEEE else "overleaf"))
+ZIP = None if PUBLIC else os.path.join(HERE, "CropEmbed_overleaf_IEEE.zip" if IEEE else "CropEmbed_overleaf.zip")
 # IEEE layout: figures/tables that span both columns; the rest fit one column
 IEEE_WIDE_FIGS = {"overview", "head", "data", "protocol", "results", "seeds", "crop", "attn14", "attn_top"}
 IEEE_COL_FRAC = {"shortcut": 0.5}
@@ -35,6 +37,8 @@ os.makedirs(os.path.join(OUT, "figures"))
 
 ns = {}
 exec(SRC[SRC.index("TITLE = ("):SRC.index("TEXT_W =")], ns)          # TITLE, AUTHORS, AFFIL, DATE
+if PUBLIC:
+    ns["AUTHORS"] = [(n, "") for n, _ in ns["AUTHORS"]]
 import sys  # noqa: E402
 sys.path.insert(0, HERE)
 from paper_common import ADVISOR, REFS  # noqa: E402
@@ -357,7 +361,8 @@ if IEEE:   # list only the references that the shorter text still cites
 title = esc(ns["TITLE"])
 authors = " & ".join(r"\textbf{" + esc(n) + "}" for n, _ in ns["AUTHORS"]) + r" \\"
 affil = "".join(" & ".join(esc(a) for _ in ns["AUTHORS"]) + r" \\" + "\n" for a in ns["AFFIL"])
-mails = " & ".join(r"\texttt{" + esc(m) + "}" for _, m in ns["AUTHORS"]) + r" \\"
+mails = (" & ".join(r"\texttt{" + esc(m) + "}" for _, m in ns["AUTHORS"]) + r" \\"
+         if any(m for _, m in ns["AUTHORS"]) else "")
 bib = "\n".join(r"\bibitem{" + k + "} " + esc(r) for k, r in REFS)
 
 tex = r"""%% Crop-then-Embed -- arXiv-style preprint. Compile with pdfLaTeX (Overleaf default).
@@ -553,13 +558,14 @@ master copy; the Word versions (YZU / arXiv .docx) are not updated automatically
 """
 with open(os.path.join(OUT, "README.md"), "w", encoding="utf-8", newline="\n") as f:
     f.write(README)
-if os.path.exists(ZIP):
-    os.remove(ZIP)
-with zipfile.ZipFile(ZIP, "w", zipfile.ZIP_DEFLATED) as z:
-    for root, _, files in os.walk(OUT):
-        for fn in files:
-            p_ = os.path.join(root, fn)
-            z.write(p_, os.path.relpath(p_, OUT).replace(os.sep, "/"))
+if ZIP:
+    if os.path.exists(ZIP):
+        os.remove(ZIP)
+    with zipfile.ZipFile(ZIP, "w", zipfile.ZIP_DEFLATED) as z:
+        for root, _, files in os.walk(OUT):
+            for fn in files:
+                p_ = os.path.join(root, fn)
+                z.write(p_, os.path.relpath(p_, OUT).replace(os.sep, "/"))
 print(f"wrote {OUT}: main.tex + {len(chunks)} section files + abstract + references.tex, {len(FIGFILES)} figures, "
       f"{tex.count(chr(92) + 'begin{table}')} tables, {tex.count(chr(92) + 'begin{equation}')} equations, "
       f"{len(REFS)} references, {len(cites)} cited -> {ZIP}")

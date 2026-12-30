@@ -36,7 +36,7 @@ report/figures*/fig_vindr_row.png
 report/figures_green/
 report/figures_navy/
 
-# paper sources with the authors' e-mails (the paper itself lives on Overleaf)
-report/build_paper_arxiv.py
+# authors' e-mails; private Overleaf exports (the public LaTeX source is paper/)
+report/authors_private.py
 report/overleaf/
 report/overleaf_ieee/

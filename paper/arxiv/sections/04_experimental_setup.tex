@@ -1,0 +1,192 @@
+\section{Experimental Setup}\label{sec:4}
+
+This section defines the data (Section~\ref{sec:4.1}), the questions that the experiments answer
+(Section~\ref{sec:4.2}), the compared models (Section~\ref{sec:4.3}), the evaluation protocol and
+metrics (Section~\ref{sec:4.4}) and the implementation (Section~\ref{sec:4.5}).
+
+\subsection{Datasets}\label{sec:4.1}
+
+NIH ChestX-ray14~\cite{wang} contains 112,120 frontal radiographs of 30,805 patients with 14 binary
+labels mined from radiology reports (Figure~\ref{fig:data}a,b). We use the official split: the
+25,596 images listed in test\_list.txt form the test set, and the remaining images are divided by
+patient ID into training (78,235 images) and validation (8,289 images; 10\% of patients, seed 0), so
+that no patient appears in two sets (checked by an assertion in the code). The test set is used once
+per model, after all choices have been made on validation. The findings are strongly imbalanced:
+Infiltration is positive in 19,894 images and Hernia in 227 (Figure~\ref{fig:data}b).
+
+VinDr-CXR~\cite{vindr} is used only for external testing. We use the 15,000 training images of the
+VinBigData challenge, acquired at two hospitals in Hanoi and each read independently by three
+radiologists. An image-level label is positive when at least two of the three radiologists marked
+the finding, which removes findings seen by a single reader. The images are processed exactly like
+the NIH images. Table~\ref{tab:data} summarises the four sets.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Data used in this study.}
+  \label{tab:data}
+  \small
+  \begin{tabular}{>{\raggedright\arraybackslash}p{1.42in}>{\centering\arraybackslash}p{0.78in}>{\centering\arraybackslash}p{1.57in}>{\centering\arraybackslash}p{2.06in}}
+    \toprule
+    \textbf{Set} & \textbf{Images} & \textbf{Labels} & \textbf{Use} \\
+    \midrule
+    NIH train & 78,235 & 14, report-mined & train heads / fine-tune \\
+    NIH validation & 8,289 & 14, report-mined & early stopping, ensemble weight \\
+    NIH test (official) & 25,596 & 14, report-mined & evaluation \\
+    VinDr-CXR & 15,000 & 9, \ensuremath{\geq} 2 of 3 radiologists & external test only \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=1.0\linewidth]{figures/data.png}
+  \caption{Data. (a) Example NIH test radiographs with their report-mined labels; an image can carry
+  several findings. (b) Number of positive images per finding in NIH ChestX-ray14. (c) Positives of
+  the nine findings shared with VinDr-CXR (label = at least two of three radiologists).}
+  \label{fig:data}
+\end{figure}
+
+Nine VinDr-CXR classes correspond to NIH findings (Table~\ref{tab:mapping}). For eight of them a
+single NIH output is used; for the merged Nodule/Mass class the score is the larger of the Mass and
+Nodule probabilities. The remaining NIH findings --- Pneumonia, Edema, Emphysema and Hernia --- have
+no counterpart among the VinBigData classes and are not evaluated externally. To compare like with
+like, we also report NIH-9, the mean NIH test AUROC over the same nine findings. Atelectasis and
+Pneumothorax have fewer than 70 positives in VinDr-CXR, so their per-finding AUROC is noisy.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Mapping of NIH outputs to the nine VinDr-CXR findings used for external validation.}
+  \label{tab:mapping}
+  \small
+  \begin{tabular}{>{\raggedright\arraybackslash}p{1.90in}>{\centering\arraybackslash}p{2.40in}>{\centering\arraybackslash}p{1.00in}}
+    \toprule
+    \textbf{VinDr-CXR finding} & \textbf{Model score from NIH output(s)} & \textbf{Positives} \\
+    \midrule
+    Cardiomegaly & Cardiomegaly & 1,817 \\
+    Pulmonary fibrosis & Fibrosis & 1,017 \\
+    Pleural thickening & Pleural thickening & 882 \\
+    Pleural effusion & Effusion & 634 \\
+    Nodule/Mass & max(Nodule, Mass) & 405 \\
+    Infiltration & Infiltration & 245 \\
+    Consolidation & Consolidation & 121 \\
+    Atelectasis & Atelectasis & 62 \\
+    Pneumothorax & Pneumothorax & 58 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Research questions}\label{sec:4.2}
+
+The experiments are organised around five research questions, each answered in one part of
+Section~\ref{sec:5}:
+
+\begin{itemize}
+  \item{} \textbf{RQ1 --- Accuracy. }Does a label-query head on frozen RAD-DINO tokens outperform
+      end-to-end fine-tuning of DenseNet-121 on the official NIH split, and where does it stand
+      among published results? (Sections~\ref{sec:5.1} and~\ref{sec:5.2})
+  \item{} \textbf{RQ2 --- Generalisation. }Does the advantage hold on radiographs from other
+      hospitals, labelled by radiologists, without retraining? (Section~\ref{sec:5.3})
+  \item{} \textbf{RQ3 --- Robustness. }Is the result stable across random seeds, and do the models
+      make different errors that an ensemble can exploit? (Section~\ref{sec:5.4})
+  \item{} \textbf{RQ4 --- Ablation. }Which component causes the gain: the head design, the lung crop
+      or the choice of encoder? (Section~\ref{sec:5.5})
+  \item{} \textbf{RQ5 --- Interpretability. }Do the label queries attend to plausible regions, and
+      can their attention maps reveal shortcuts? (Section~\ref{sec:5.6})
+\end{itemize}
+
+\subsection{Compared models}\label{sec:4.3}
+
+All models are trained on the NIH training set and selected on the NIH validation set. They fall
+into five groups:
+
+\begin{itemize}
+  \item{} \textbf{Frozen CNN and vision--language encoders + linear/MLP head: }ImageNet
+      DenseNet-121, CheXpert DenseNet-121 and BiomedCLIP, with full images, lung crops or both.
+  \item{} \textbf{Frozen RAD-DINO + global heads: }linear and MLP heads on the CLS token (full,
+      crop, full+crop) and an MLP on the CLS token plus the mean patch token.
+  \item{} \textbf{Frozen RAD-DINO + LQA head: }the proposed head on the cached tokens, trained with
+      seeds 0, 1 and 2.
+  \item{} \textbf{Frozen CheXFound: }the same three heads (MLP on CLS, MLP on CLS + mean patch, LQA
+      with three seeds) on CheXFound tokens, to test whether the result depends on the encoder.
+  \item{} \textbf{End-to-end and ensembles: }DenseNet-121 fine-tuned on full images and on lung
+      crops; validation-weighted ensembles of RAD-DINO LQA with fine-tuning and with CheXFound LQA.
+\end{itemize}
+
+\subsection{Evaluation protocol and metrics}\label{sec:4.4}
+
+Figure~\ref{fig:protocol} summarises the protocol. For each finding $c$, the area under the ROC
+curve~\cite{hanley} is the probability that a positive test image is scored above a negative one:
+\begin{equation}
+  \mathrm{AUROC}_c = \frac{1}{n_c^{+} n_c^{-}}\sum_{i,j}\mathrm{I}\left[p_{ic} > p_{jc}\right]
+  \label{eq:auroc}
+\end{equation}
+
+where $\mathrm{I}[\cdot]$ is the indicator function, $i$ runs over the $n_c^{+}$ positive and $j$
+over the $n_c^{-}$ negative test images (ties count one half). The primary metric, mAUROC, is the
+unweighted mean over the 14 NIH findings or the 9 VinDr-CXR findings, so rare findings count as much
+as frequent ones. Its 95\% confidence interval comes from 1,000 bootstrap resamples of the test
+images~\cite{efron}. Two models A and B are compared with a paired bootstrap: on every resample $b$
+both are scored on the same images, giving the difference $\Delta^{(b)} = m_A^{(b)} - m_B^{(b)}$ of
+their mAUROCs, and
+\begin{equation}
+  p = 2\min\left(\hat{P}\left[\Delta^{(b)} \leq 0\right],\, \hat{P}\left[\Delta^{(b)} \geq 0\right]\right)
+  \label{eq:pval}
+\end{equation}
+
+where $\hat{P}$ is the frequency over the 1,000 resamples. We report the observed difference with
+the 2.5--97.5 percentile interval of $\Delta^{(b)}$. Because the resamples are shared, the test
+accounts for the correlation between two models scored on the same images.
+
+Four further rules complete the protocol. (i) The LQA heads are trained with three seeds and
+reported as mean \ensuremath{\pm} standard deviation; single-seed models are reported with their
+bootstrap CI. (ii) Ensembles average the probabilities of two models, $w\,p^{A} + (1-w)\,p^{B}$,
+with $w \in \{0, 0.1, \dots, 1\}$ chosen on NIH validation and applied unchanged to NIH test and
+VinDr-CXR. (iii) On VinDr-CXR no model is retrained, recalibrated or re-thresholded. (iv) To explain
+the effect of cropping we report the cosine similarity between the full-image and crop embeddings of
+each image, after centring each view by its dataset mean. Agreement between models is measured by
+the Spearman correlation of their test scores, averaged over the findings.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=1.0\linewidth]{figures/protocol.png}
+  \caption{Evaluation protocol. NIH is split by patient; the validation set is used for early
+  stopping and ensemble weights only, and the official test set once per model. Every LQA head is
+  trained with three seeds. Models trained on NIH are applied to VinDr-CXR without retraining, after
+  mapping the 14 NIH outputs to the 9 shared findings. All mAUROCs carry bootstrap confidence
+  intervals, and pairs of models are compared with a paired bootstrap test.}
+  \label{fig:protocol}
+\end{figure}
+
+\subsection{Implementation details}\label{sec:4.5}
+
+The code is a single Python module (PyTorch) from which every experiment notebook is generated, so
+all experiments share one implementation. All models were run on NVIDIA T4 GPUs with mixed
+precision. Table~\ref{tab:settings} lists the hyper-parameters. None of them was tuned on the test
+set; the LQA head's settings were fixed before its first run and were not tuned afterwards.
+CheXFound~\cite{chexfound} (ViT-L/16 with four register tokens and SwiGLU feed-forward layers) is
+built with the official DINOv2 code and loaded strictly from the released weights. Its input is
+512\ensuremath{\times}512 with per-image min--max scaling and ImageNet normalisation, as in the
+authors' evaluation transform; its 32\ensuremath{\times}32 patch grid is pooled to the same
+8\ensuremath{\times}8 grid and the register tokens are discarded, which gives the same 65-token
+layout as for RAD-DINO.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Training settings.}
+  \label{tab:settings}
+  \small
+  \begin{tabular}{>{\raggedright\arraybackslash}p{1.26in}>{\centering\arraybackslash}p{1.57in}>{\centering\arraybackslash}p{1.44in}>{\centering\arraybackslash}p{1.57in}}
+    \toprule
+     & \textbf{LQA head} & \textbf{MLP head} & \textbf{DenseNet-121 fine-tuning} \\
+    \midrule
+    Input & cached tokens 65\ensuremath{\times}768 & cached vector & 224\ensuremath{\times}224 image \\
+    Trainable parameters & 0.76 M & 0.40--0.79 M & 6.97 M \\
+    Optimiser & AdamW~\cite{adamw}, lr 5\ensuremath{\times}10\ensuremath{^{-4}}, wd 0.05 & AdamW, lr 10\ensuremath{^{-3}}, wd 10\ensuremath{^{-4}} & Adam, lr 10\ensuremath{^{-4}} \\
+    Schedule & cosine, \ensuremath{\leq} 30 epochs & cosine, \ensuremath{\leq} 60 epochs & one-cycle, 8 epochs \\
+    Batch size & 256 & 1,024 & 48 \\
+    Early stopping & val mAUROC, patience 5 & val mAUROC, patience 8 & best val epoch \\
+    Regularisation & dropout 0.1 & dropout 0.3 & crop 0.85--1, \ensuremath{\pm}7\ensuremath{^{\circ}} rotation \\
+    Seeds & 0, 1, 2 & 0 & 0 \\
+    \bottomrule
+  \end{tabular}
+\end{table}

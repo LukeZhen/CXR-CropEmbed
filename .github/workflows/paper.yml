@@ -1,0 +1,27 @@
+name: Build paper
+
+on:
+  push:
+    paths: ["paper/**", ".github/workflows/paper.yml"]
+  pull_request:
+    paths: ["paper/**"]
+  workflow_dispatch:
+
+jobs:
+  latex:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [ieee, arxiv]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile paper/${{ matrix.layout }}
+        uses: xu-cheng/latex-action@v3
+        with:
+          root_file: main.tex
+          working_directory: paper/${{ matrix.layout }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paper-${{ matrix.layout }}
+          path: paper/${{ matrix.layout }}/main.pdf

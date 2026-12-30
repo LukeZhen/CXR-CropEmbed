@@ -1,6 +1,10 @@
 """Shared metadata of the paper, used by build_paper_yzu.py, build_paper_arxiv.py and make_overleaf.py."""
 
 ADVISOR = "Prof. Naeem Ul Islam"
+try:                                   # e-mails live in a git-ignored file; public builds simply omit them
+    from authors_private import EMAILS
+except ImportError:
+    EMAILS = {}
 
 REFS = [
     ("wang", "X. Wang, Y. Peng, L. Lu, Z. Lu, M. Bagheri, and R. M. Summers, \"ChestX-ray8: Hospital-scale chest "

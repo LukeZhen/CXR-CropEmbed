@@ -1,0 +1,213 @@
+\section{Results}\label{sec:5}
+
+\subsection{Main results on NIH ChestX-ray14}\label{sec:5.1}
+
+Table~\ref{tab:main} summarises the main results on the official NIH test set. The LQA head on
+frozen RAD-DINO tokens reaches 0.826 [0.822, 0.830] with seed 0 and 0.827 \ensuremath{\pm} 0.001
+over three seeds, compared with 0.808 for end-to-end fine-tuning of DenseNet-121. The paired
+bootstrap difference is +0.018 (95\% CI +0.015 to +0.021, p < 0.001). The same encoder with an MLP
+on the CLS token, the configuration of our first version, stays at 0.801--0.802, 0.006 below
+fine-tuning (p = 0.002). The head therefore turns a frozen encoder that was weaker than fine-tuning
+into one that is clearly stronger, while training only 0.76 M parameters.
+
+\begin{table*}[!t]
+  \centering
+  \caption{Mean AUROC on the NIH official test set (25,596 images). CI: 95\% bootstrap;
+  \ensuremath{\pm}: standard deviation over three seeds. Our method in bold.}
+  \label{tab:main}
+  \footnotesize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{2.71in}>{\centering\arraybackslash}p{0.74in}>{\centering\arraybackslash}p{0.89in}>{\centering\arraybackslash}p{0.74in}>{\centering\arraybackslash}p{1.09in}}
+    \toprule
+    \textbf{Method} & \textbf{Encoder} & \textbf{Trained part} & \textbf{mAUROC} & \textbf{95\% CI / \ensuremath{\pm} std} \\
+    \midrule
+    RAD-DINO + MLP, CLS (full) & frozen & head & 0.801 & 0.797--0.806 \\
+    RAD-DINO + MLP, CLS + mean patch & frozen & head & 0.815 & 0.811--0.819 \\
+    DenseNet-121 fine-tuned (full) & trained & all & 0.808 & 0.804--0.812 \\
+    CheXFound + LQA head & frozen & head & 0.818 & \ensuremath{\pm} 0.001 \\
+    \textbf{RAD-DINO + LQA head} & \textbf{frozen} & \textbf{head} & \textbf{0.827} & \textbf{\ensuremath{\pm} 0.001} \\
+    \textbf{Ensemble: RAD-DINO LQA + fine-tune} & \textbf{---} & \textbf{---} & \textbf{0.834} & \textbf{\ensuremath{\pm} 0.001} \\
+    \textbf{Ensemble: RAD-DINO LQA + CheXFound LQA} & \textbf{frozen} & \textbf{heads} & \textbf{0.834} & \textbf{\ensuremath{\pm} 0.001} \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+Per finding, the LQA head improves on fine-tuning for all 14 findings. The largest gains are on
+Emphysema (0.941 vs. 0.898), Pneumothorax (0.889 vs. 0.849), Pleural thickening (0.807 vs. 0.781)
+and Hernia (0.926 vs. 0.908) --- findings that were the weak points of the CLS-token head in our
+first version, where it trailed fine-tuning on Emphysema by 0.034 and on Hernia by 0.037.
+
+\subsection{Comparison with published results}\label{sec:5.2}
+
+Table~\ref{tab:published} places the results among published numbers on the same official split;
+numbers obtained on random splits, such as CheXNet's 0.841~\cite{chexnet}, are excluded because they
+are not comparable. With a frozen encoder and a 0.76 M-parameter head, our model (0.827) is above
+all published CNN results on this split, including DualCheXNet~\cite{dualchexnet} (0.823), which
+trains two networks, and on par with fully fine-tuned X-ray foundation models --- 0.828 for EVA-X-S
+in an independent re-run~\cite{seela}. It remains below the largest fine-tuned foundation model,
+EVA-X-B~\cite{evax} (0.835). We therefore do not claim state-of-the-art accuracy; the contribution
+is reaching this level without fine-tuning the encoder.
+
+\begin{table}[!t]
+  \centering
+  \caption{Published mean AUROC on the official ChestX-ray14 test split. Our method in bold.}
+  \label{tab:published}
+  \footnotesize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{1.75in}>{\centering\arraybackslash}p{0.66in}>{\centering\arraybackslash}p{0.54in}}
+    \toprule
+    \textbf{Method} & \textbf{Training} & \textbf{mAUROC} \\
+    \midrule
+    Wang et al.~\cite{wang} & fine-tuned & 0.745 \\
+    Baltruschat et al., ResNet-38~\cite{baltruschat} & fine-tuned & 0.806 \\
+    Guendel et al., DNet~\cite{guendel} & fine-tuned & 0.807 \\
+    DenseNet-121 (our baseline; also~\cite{seela}) & fine-tuned & 0.808 \\
+    SwinCheX~\cite{swinchex} & fine-tuned & 0.810 \\
+    SDFN~\cite{sdfn} & fine-tuned & 0.815 \\
+    Medical MAE, ViT-S~\cite{mae} & fine-tuned & 0.823 \\
+    DualCheXNet~\cite{dualchexnet} & fine-tuned & 0.823 \\
+    \textbf{RAD-DINO + LQA} & \textbf{head only} & \textbf{0.827} \\
+    EVA-X-S, re-run~\cite{seela} & fine-tuned & 0.828 \\
+    EVA-X-B~\cite{evax} (split unconfirmed) & fine-tuned & 0.835 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{External validation on VinDr-CXR}\label{sec:5.3}
+
+All models trained on NIH were applied to VinDr-CXR without any retraining or recalibration
+(Figure~\ref{fig:results}b). On the nine shared findings, the RAD-DINO LQA head reaches 0.906
+\ensuremath{\pm} 0.003, compared with 0.873 for fine-tuning; the paired bootstrap difference is
++0.031 (95\% CI +0.024 to +0.039, p < 0.001). The gap is larger than on NIH, where the same nine
+findings give 0.813 vs. 0.794 (+0.019). For comparison, the CLS-token MLP head of our first version
+was not distinguishable from fine-tuning on VinDr-CXR (\ensuremath{-}0.005, p = 0.20). Absolute
+AUROC values are about 0.08--0.09 higher on VinDr-CXR than on NIH for every model; we attribute this
+mainly to the cleaner radiologist labels rather than to better models, so models should be compared
+within a column.
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.88\linewidth]{figures/results.png}
+  \caption{Main results at a glance. (a) NIH official test mAUROC of every model family with 95\%
+  bootstrap CI (seed std for the LQA heads); dashed line: fine-tuning. (b) The same models on the 9
+  findings shared with VinDr-CXR, NIH (open) versus VinDr-CXR (filled), trained on NIH only. (c)
+  Head ablation on identical tokens for two frozen encoders.}
+  \label{fig:results}
+\end{figure*}
+
+Per finding, the LQA head improves on fine-tuning for seven of the nine VinDr-CXR classes, most
+clearly for Atelectasis (0.884 vs. 0.783), Pneumothorax (0.970 vs. 0.896) and Pulmonary fibrosis
+(0.849 vs. 0.799); fine-tuning remains better for Pleural effusion (0.961 vs. 0.945) and
+Consolidation (0.958 vs. 0.949). Atelectasis and Pneumothorax have only 62 and 58 positives, so
+their estimates are the least precise. CheXFound + LQA is better than our RAD-DINO head on
+Cardiomegaly and Pleural thickening but much weaker on Infiltration and Nodule/Mass.
+
+\subsection{Stability across seeds and agreement between models}\label{sec:5.4}
+
+Across the three seeds, RAD-DINO + LQA varies by at most 0.0024 between seeds on NIH (0.826--0.828)
+and by 0.006 on VinDr-CXR (0.904--0.910), whereas its margin over fine-tuning is +0.018 and +0.031;
+the advantage is therefore not the result of a lucky seed. CheXFound + LQA varies more on VinDr-CXR
+(0.883--0.894).
+
+\subsection{Ablation studies}\label{sec:5.5}
+
+\paragraph{Effect of the head design.}
+
+Table~\ref{tab:head} and Figure~\ref{fig:results}c isolate the head on the same token cache. Adding
+the mean of the patch tokens to the CLS token already improves mAUROC by +0.014, showing that the
+patch tokens contain information that the CLS token does not. Replacing the mean by label-specific
+attention adds a further +0.011, and the total gain over the CLS-token head is +0.025. On CheXFound
+the same comparison gives +0.027 on NIH and +0.086 on VinDr-CXR, so the benefit of attending to
+patch tokens is not specific to one encoder.
+
+\begin{table}[!t]
+  \centering
+  \caption{Head ablation on frozen RAD-DINO tokens (NIH test, seed 0; paired bootstrap, A
+  \ensuremath{-} B). Rows with our LQA head in bold.}
+  \label{tab:head}
+  \footnotesize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{1.24in}>{\centering\arraybackslash}p{0.46in}>{\centering\arraybackslash}p{0.67in}>{\centering\arraybackslash}p{0.41in}}
+    \toprule
+    \textbf{A vs. B} & \textbf{\ensuremath{\Delta} mAUROC} & \textbf{95\% CI} & \textbf{p} \\
+    \midrule
+    CLS + mean patch vs. CLS & +0.014 & 0.011 to 0.016 & < 0.001 \\
+    \textbf{LQA vs. CLS + mean patch} & \textbf{+0.011} & \textbf{0.009 to 0.013} & \textbf{< 0.001} \\
+    \textbf{LQA vs. CLS} & \textbf{+0.025} & \textbf{0.022 to 0.027} & \textbf{< 0.001} \\
+    \textbf{LQA vs. fine-tuning} & \textbf{+0.018} & \textbf{0.015 to 0.021} & \textbf{< 0.001} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Effect of lung cropping.}
+
+Cropping significantly improves only the generic ImageNet encoder (+0.021 with a linear head, +0.010
+with an MLP head, p < 0.001; Table~\ref{tab:crop}). For RAD-DINO the effect is zero (p = 0.44) and
+fine-tuning does not benefit either (p = 0.56). The cosine similarity explains why: the median
+similarity between the full-image and crop embeddings of the same image is 0.994 for RAD-DINO,
+compared with 0.933 for the CheXpert DenseNet, 0.833 for BiomedCLIP and 0.714 for ImageNet,
+consistent with DINO training that makes the CLS token invariant across crops of one image. We
+therefore build the token cache from full images only, which also removes the segmentation step from
+the pipeline.
+
+\begin{table}[!t]
+  \centering
+  \caption{Effect of lung cropping (NIH test; paired bootstrap, A \ensuremath{-} B).}
+  \label{tab:crop}
+  \footnotesize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{1.27in}>{\centering\arraybackslash}p{0.41in}>{\centering\arraybackslash}p{0.71in}>{\centering\arraybackslash}p{0.41in}}
+    \toprule
+    \textbf{Comparison} & \textbf{\ensuremath{\Delta}} & \textbf{95\% CI} & \textbf{p} \\
+    \midrule
+    ImageNet linear: crop \ensuremath{-} full & +0.021 & 0.016 to 0.027 & < 0.001 \\
+    ImageNet MLP: crop \ensuremath{-} full & +0.010 & 0.006 to 0.014 & < 0.001 \\
+    RAD-DINO MLP: crop \ensuremath{-} full & \ensuremath{-}0.000 & \ensuremath{-}0.001 to 0.000 & 0.44 \\
+    Fine-tune: crop \ensuremath{-} full & \ensuremath{-}0.001 & \ensuremath{-}0.004 to 0.002 & 0.56 \\
+    RAD-DINO linear: full+crop \ensuremath{-} full & +0.017 & 0.013 to 0.022 & < 0.001 \\
+    RAD-DINO MLP: full+crop \ensuremath{-} full & +0.001 & \ensuremath{-}0.001 to 0.003 & 0.50 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Effect of the encoder.}
+
+Among the CLS-token encoders, RAD-DINO is clearly the strongest (0.802 vs. at most 0.756; +0.046
+over BiomedCLIP, p < 0.001), and the CheXpert-supervised DenseNet is the weakest (0.711): the
+last-layer features of a supervised model are compressed towards its training labels rather than
+forming a general representation. To test whether the LQA result depends on RAD-DINO, we trained the
+identical head on CheXFound tokens (Figure~\ref{fig:results}c). CheXFound is weaker than RAD-DINO at
+every head --- by 0.011--0.012 with MLP heads and by 0.008 with the LQA head on NIH (95\% CI
+\ensuremath{-}0.011 to \ensuremath{-}0.006, p < 0.001), and by 0.021 on VinDr-CXR (p < 0.001) ---
+despite being a larger model. CheXFound + LQA still outperforms fine-tuning on both NIH (+0.010, p <
+0.001) and VinDr-CXR (+0.010, p = 0.014).
+
+Two caveats apply. We use only CheXFound's last layer, whereas its GLoRI head draws on the last four
+layers~\cite{chexfound}, and the 32\ensuremath{\times}32 \ensuremath{\rightarrow}
+8\ensuremath{\times}8 pooling compresses CheXFound's finer grid more than RAD-DINO's
+37\ensuremath{\times}37 grid. The comparison is therefore between the two encoders inside our
+pipeline, not a statement about CheXFound with its own head. The two encoders are nevertheless
+complementary: their validation-weighted ensemble improves on CheXFound alone by +0.016 on NIH and
++0.029 on VinDr-CXR (both p < 0.001), reaching 0.834 and 0.915 without any fine-tuning.
+
+\subsection{Qualitative analysis of attention maps}\label{sec:5.6}
+
+Figure~\ref{fig:attn14} shows all 14 queries of the trained RAD-DINO head on two NIH test images,
+each map averaged over the eight heads and upsampled from the 8\ensuremath{\times}8 grid. Different
+queries attend to different regions of the same image, so the head does not collapse to one global
+summary. In (a), labelled Nodule, the Nodule query (p = 0.58) concentrates on the left mid zone and
+the hilum. The Effusion query also gives a high score (p = 0.83) and attends to the left
+costophrenic angle; because NIH labels are mined from reports, we cannot tell whether this is a
+false positive or a finding missing from the label. In (b), labelled Atelectasis and Effusion, both
+labelled queries (p = 0.56 and 0.53) attend to the right lower zone and costophrenic angle.
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.66\linewidth]{figures/attn14.jpg}
+  \caption{All 14 label queries of our RAD-DINO LQA head on two NIH test images. Orange frames mark
+  the findings in the image's NIH label; p is the predicted probability. Maps are averaged over the
+  eight attention heads and upsampled from the 8\ensuremath{\times}8 token grid.}
+  \label{fig:attn14}
+\end{figure*}
+
+The maps also expose a known failure mode. On the most confident Pneumothorax image of the CheXFound
+head, the Pneumothorax query attends to a chest drain rather than to the pleural line. Chest drains
+are placed to treat pneumothorax, so in NIH they are strongly correlated with the label, and models
+are known to use them as a shortcut~\cite{oakden}. The attention maps make such behaviour visible,
+which a CLS-token classifier does not.

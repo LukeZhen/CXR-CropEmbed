@@ -1,0 +1,129 @@
+\section{Related Work}\label{sec:2}
+
+Crop-then-Embed builds on four lines of work: supervised classifiers trained end-to-end on
+ChestX-ray14 (Section~\ref{sec:2.1}), self-supervised foundation models for chest radiographs
+(Section~\ref{sec:2.2}), query-based classification heads that read spatial features
+(Section~\ref{sec:2.3}), and studies of lung cropping, generalisation and shortcut learning
+(Section~\ref{sec:2.4}). Section~\ref{sec:2.5} positions our study among them
+(Table~\ref{tab:related}).
+
+\subsection{Chest X-ray classification on ChestX-ray14}\label{sec:2.1}
+
+Wang et al.~\cite{wang} released ChestX-ray14 with labels mined from radiology reports and an
+official patient-wise test split, and reported 0.745 mean AUROC with an ImageNet ResNet-50.
+CheXNet~\cite{chexnet} fine-tuned a DenseNet-121~\cite{densenet} and reported 0.841, but on a random
+split that is not comparable with the official one. On the official split, Baltruschat et
+al.~\cite{baltruschat} compared architectures and the use of patient metadata (0.806 with a
+ResNet-38), and Guendel et al.~\cite{guendel} trained a DenseNet-121 on full-resolution images
+(0.807). SDFN~\cite{sdfn} fuses features of the full image and of a segmented lung crop (0.815), and
+DualCheXNet~\cite{dualchexnet} fuses two asymmetric networks (0.823). SwinCheX~\cite{swinchex}
+replaced the CNN by a Swin transformer (0.810), and Xiao et al.~\cite{mae} showed that
+masked-autoencoder pretraining of a ViT-S on chest radiographs reaches 0.823. A recent
+benchmark~\cite{seela} re-ran these recipes under one protocol and obtained 0.808 for DenseNet-121
+--- the same value as our fine-tuning baseline --- and 0.828 for a fine-tuned EVA-X-S.
+
+The improvements in this line of work come from three sources: a stronger backbone (from ResNet and
+DenseNet to Swin transformers and ViTs), additional input such as a lung crop~\cite{sdfn} or patient
+metadata~\cite{baltruschat}, and better pretraining of the backbone~\cite{mae,evax}. In every case
+the whole network is optimised on the NIH training set, and every new design choice requires
+training it again. Two properties of the benchmark also matter when these numbers are compared.
+First, the labels were extracted from reports by natural-language processing rather than assigned by
+radiologists reading the images, so some of them are wrong or missing, which limits the attainable
+AUROC. Second, many papers evaluate on random splits of their own; results on different splits are
+not directly comparable, so we compare only with numbers obtained on the official test\_list.txt
+split (Section~\ref{sec:5.2}).
+
+\subsection{Foundation models for chest radiographs}\label{sec:2.2}
+
+DINOv2~\cite{dinov2} learns image features without labels by self-distillation between views of the
+same image. RAD-DINO~\cite{raddino} applies this recipe to chest radiographs from five public
+datasets (including NIH images, without labels) with a ViT-B/14~\cite{vit}, and showed that
+image-only pretraining matches or exceeds text-supervised encoders. CheXFound~\cite{chexfound}
+scales the backbone to ViT-L/16 at 512 px, and RayDINO~\cite{raydino} also uses DINOv2-style
+training on radiographs. EVA-X~\cite{evax} combines masked image modelling with contrastive learning
+and reports 0.833--0.835 on ChestX-ray14 after full fine-tuning. BiomedCLIP~\cite{biomedclip} is a
+vision--language model trained on figure--caption pairs from PubMed, of which only a fraction are
+radiographs. Sellergren et al.~\cite{sellergren} showed that frozen chest X-ray embeddings can be
+reused to train accurate classifiers for new tasks.
+
+Foundation models are usually evaluated in one of two regimes. In linear probing the encoder is
+frozen and a linear classifier is fitted on its global embedding --- the CLS token or the average of
+the patch tokens~\cite{dinov2}. In fine-tuning all weights are updated for the target task. Probing
+isolates the quality of the representation but only sees one global vector per image; fine-tuning
+usually gives the best accuracy but turns the general-purpose encoder into a task-specific one. Our
+approach sits between the two: the encoder stays frozen as in probing, but the head reads all patch
+tokens and can therefore use spatial information that a global probe discards.
+
+\subsection{Query-based heads and attention pooling}\label{sec:2.3}
+
+Global average pooling and CLS-token classifiers summarise an image in one vector.
+Query2Label~\cite{q2l} and ML-Decoder~\cite{mldecoder} instead give each label a learnable query
+that attends to the spatial feature map through a transformer decoder~\cite{vaswani}, which improved
+multi-label benchmarks on natural images. In chest radiography, CheXFound's GLoRI
+head~\cite{chexfound} combines label queries with a global token on a frozen encoder and improved
+over a linear probe by 3.1--3.2 AUROC points on CXR-LT and CheXpert. Gupta et al.~\cite{gupta}
+compared a linear head, an MLP and multi-layer attention pooling on a frozen RAD-DINO for MIMIC-CXR
+and found attention pooling best for every finding. Muthyala et al.~\cite{smallsig} showed with
+controlled perturbations that CLS-token probes of five frozen foundation models are near chance on
+small lesions while patch-level probes are not.
+
+The query mechanism goes back to the object queries of DETR~\cite{detr}, in which a fixed set of
+learned vectors attends to an image feature map and each vector specialises in one output. In
+multi-label classification the outputs are the labels: the query of a label learns which features
+are evidence for it, and its attention weights show where it looked. Compared with global pooling,
+this adds only the query vectors and one attention layer, but lets different labels use different
+parts of the image. Query2Label and ML-Decoder train this head together with the backbone; we use a
+single decoder layer, add a linear skip from the CLS token, and apply it to cached tokens of an
+encoder that is never updated.
+
+\subsection{Lung cropping, generalisation and shortcuts}\label{sec:2.4}
+
+Restricting the input to the lung field is a common preprocessing step: SDFN~\cite{sdfn} uses a
+segmentation network to crop the lungs, and the TorchXRayVision library~\cite{xrv} provides a
+PSPNet~\cite{pspnet} trained on ChestX-Det~\cite{chestdet} for anatomical segmentation. Chest X-ray
+models are known to generalise poorly across hospitals~\cite{zech} and to exploit shortcuts such as
+laterality markers~\cite{degrave} or chest drains for pneumothorax~\cite{oakden}.
+VinDr-CXR~\cite{vindr} provides radiologist-labelled images from two Vietnamese hospitals and is
+therefore a useful external test for models trained on NIH data.
+
+Shortcuts are hard to detect from accuracy alone, because a shortcut that is present in both the
+training and the test data raises the test score. Explanations that show where a model looks are one
+way to find them. A head that pools features through per-label attention produces such an
+explanation as part of its forward pass, without a separate saliency method; we use it in
+Section~\ref{sec:5.6}.
+
+\subsection{Positioning of this work}\label{sec:2.5}
+
+Table~\ref{tab:related} contrasts the closest methods along four axes: how the encoder is trained
+for the target task, how the classifier reads the encoder's features, whether results are reported
+on the official ChestX-ray14 split, and whether the model is tested on an external dataset.
+Fine-tuned CNNs and transformers report official-split results but train the whole network and read
+a single global vector. CheXFound's GLoRI head and the attention pooling of Gupta et al. read the
+patch tokens of a frozen encoder, but are evaluated on other datasets. To our knowledge, a frozen
+foundation encoder with a label-query head has not been evaluated on the official ChestX-ray14 split
+together with external validation; this is the gap our study addresses.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Positioning of the closest related methods. FT: encoder fine-tuned for the task; frozen:
+  encoder not updated. Our method in bold.}
+  \label{tab:related}
+  \small
+  \begin{tabular}{>{\raggedright\arraybackslash}p{1.31in}>{\centering\arraybackslash}p{1.09in}>{\centering\arraybackslash}p{0.87in}>{\centering\arraybackslash}p{1.18in}>{\centering\arraybackslash}p{1.22in}}
+    \toprule
+    \textbf{Method} & \textbf{Encoder} & \textbf{Encoder training} & \textbf{Readout} & \textbf{Official CXR14 split / external test} \\
+    \midrule
+    Wang et al.~\cite{wang} & ResNet-50 & FT & global pooling & yes / no \\
+    CheXNet~\cite{chexnet} & DenseNet-121 & FT & global pooling & no (random split) / no \\
+    SDFN~\cite{sdfn} & CNN, full + lung crop & FT & fused global features & yes / no \\
+    DualCheXNet~\cite{dualchexnet} & two CNNs & FT & fused global features & yes / no \\
+    SwinCheX~\cite{swinchex} & Swin transformer & FT & global pooling & yes / no \\
+    Medical MAE~\cite{mae} & ViT-S & MAE pretraining + FT & global token & yes / no \\
+    EVA-X~\cite{evax} & ViT & self-supervised + FT & global token & unclear / no \\
+    CheXFound GLoRI~\cite{chexfound} & ViT-L/16 & frozen & label queries + global token & no (CXR-LT, CheXpert) \\
+    Gupta et al.~\cite{gupta} & RAD-DINO & frozen & attention pooling & no (MIMIC-CXR) \\
+    Muthyala et al.~\cite{smallsig} & five foundation models & frozen & CLS vs. patch probes & no (controlled perturbations) \\
+    \textbf{Crop-then-Embed} & \textbf{RAD-DINO, CheXFound} & \textbf{frozen} & \textbf{label queries + CLS skip} & \textbf{yes / yes (VinDr-CXR)} \\
+    \bottomrule
+  \end{tabular}
+\end{table}

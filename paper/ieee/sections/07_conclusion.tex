@@ -1,0 +1,11 @@
+\section{Conclusion}\label{sec:7}
+
+We presented Crop-then-Embed, a two-stage framework for multi-label chest X-ray classification that
+runs a frozen foundation model once to cache patch-level tokens and trains only a label-query
+attention head. On the official NIH ChestX-ray14 split the head reaches a mean AUROC of 0.827
+\ensuremath{\pm} 0.001, outperforming end-to-end DenseNet-121 fine-tuning on all 14 findings while
+training only 0.76 M parameters, and the advantage widens to +0.031 on external VinDr-CXR data.
+Ablations show that the gain comes from reading the patch tokens rather than from lung cropping,
+that it holds for a second encoder, and that RAD-DINO is the stronger of the two encoders in this
+setting. Frozen X-ray foundation models with a suitable readout are a practical and transparent
+alternative to end-to-end fine-tuning.

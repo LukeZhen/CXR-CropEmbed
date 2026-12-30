@@ -1,0 +1,25 @@
+\section{Discussion}\label{sec:6}
+
+\subsection{Generalisation and clinical implications}\label{sec:6.2}
+
+The advantage of the frozen encoder grows on external data (+0.018 on NIH, +0.031 on VinDr-CXR). A
+plausible explanation is that a fine-tuned network adapts all of its weights to the NIH acquisition
+conditions and to its noisy labels, whereas a frozen encoder pretrained on several hospitals keeps
+representations that transfer, and only 0.76 M parameters are fitted to NIH. For clinical use the
+framework has two practical properties: a new label set or a new site requires retraining only the
+head, not the encoder, and every prediction comes with a per-finding attention map that can reveal
+shortcuts such as chest drains before deployment.
+
+\subsection{Limitations and future work}\label{sec:6.3}
+
+\begin{itemize}
+  \item{} NIH labels are mined from reports and are noisy, which limits the measurable AUROC;
+      VinDr-CXR covers only 9 of the 14 findings and two classes have fewer than 70 positives.
+  \item{} RAD-DINO and CheXFound saw NIH images (without labels) during self-supervised pretraining,
+      and the PSPNet was trained on a subset of NIH images; no encoder used NIH labels, but a domain
+      advantage is possible.
+  \item{} The LQA head's hyper-parameters were not tuned, and CheXFound was used with its last layer only.
+  \item{} Attention maps are coarse (8\ensuremath{\times}8) and qualitative; they were not evaluated
+      against lesion annotations.
+  \item{} Fine-tuning was run with one seed and without extensive tuning.
+\end{itemize}

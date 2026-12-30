@@ -1,0 +1,138 @@
+\section{Method}\label{sec:3}
+
+\subsection{Lung crop (optional)}\label{sec:3.2}
+
+A PSPNet~\cite{pspnet} from TorchXRayVision~\cite{xrv}, trained on ChestX-Det~\cite{chestdet},
+segments 14 anatomical structures at 512\ensuremath{\times}512 pixels. The lung mask is the union of
+the left- and right-lung channels thresholded at 0.5; its bounding box is enlarged by 8\% on each
+side, mapped back to the original resolution and padded to a square. When the box covers less than
+15\% of the image, which signals a segmentation failure, the full image is used instead. This
+fallback occurred for 320 of the 112,120 NIH images (0.29\%) and for none of the VinDr-CXR images;
+on average the box keeps 65\% of the image area.
+
+As Section~\ref{sec:5.5} shows, cropping does not help RAD-DINO, so the final token cache is built
+from full images.
+
+\subsection{Frozen encoder and token cache}\label{sec:3.3}
+
+RAD-DINO~\cite{raddino} is a ViT-B/14~\cite{vit} with 12 transformer blocks and embedding dimension
+$D = 768$. Each image is read as an 8-bit grayscale array, resized to 518\ensuremath{\times}518
+pixels with bilinear, anti-aliased interpolation, replicated to three channels and normalised with
+the mean and standard deviation of the encoder's image processor; no augmentation is applied, so the
+cache is deterministic. The image is split into a 37\ensuremath{\times}37 grid of
+14\ensuremath{\times}14-pixel patches, and the frozen encoder returns a CLS token $\mathbf{c} \in
+\mathbb{R}^{768}$ and a patch map $\mathbf{Z} \in \mathbb{R}^{37 \times 37 \times 768}$ from its
+last layer. To obtain a compact representation, we average-pool $\mathbf{Z}$ to an
+8\ensuremath{\times}8 grid $\bar{\mathbf{P}}$ and cache, for every image, the token matrix
+\begin{equation}
+  \mathbf{T} = \left[\mathbf{c};\, \bar{\mathbf{P}}_{1,1};\, \dots;\, \bar{\mathbf{P}}_{8,8}\right]
+  \in \mathbb{R}^{65 \times 768}
+  \label{eq:cache}
+\end{equation}
+
+in half precision. Row 0 is the CLS token and rows 1--64 run over the 8\ensuremath{\times}8 grid row
+by row, from the top left to the bottom right of the image, so each pooled token summarises a fixed
+1/64 region of the radiograph. The cache is computed once, without gradients. Its rows follow the
+dataset index, and an index file written next to it is checked before every training run so that
+tokens and labels cannot be misaligned.
+
+\subsection{Label-query attention head}\label{sec:3.4}
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.72\linewidth]{figures/head.png}
+  \caption{The label-query attention (LQA) head. Cached patch tokens are projected to keys and
+  values; 14 learned label queries cross-attend to them, pass through Add \& Norm and an FFN and are
+  scored by per-label classifiers, to which a linear skip from the CLS token is added. Each row of
+  the attention matrix A becomes an attention map for one finding (bottom: real maps of the trained
+  head on NIH test images). The probability bars are illustrative.}
+  \label{fig:head}
+\end{figure*}
+
+The head (Figure~\ref{fig:head}) maps a cached token matrix $\mathbf{T}$ to one logit for each of
+the $C = 14$ findings. All tokens are layer-normalised and split into the CLS token
+$\tilde{\mathbf{c}}$ and the 64 patch tokens $\tilde{\mathbf{P}} \in \mathbb{R}^{64 \times 768}$.
+The patch tokens are projected to the head width $d = 256$ and given learned position embeddings
+$\mathbf{E}_h$; they serve as keys and values:
+\begin{equation}
+  \mathbf{K} = \mathbf{V} = \tilde{\mathbf{P}}\mathbf{W}_p + \mathbf{b}_p + \mathbf{E}_h
+  \label{eq:proj}
+\end{equation}
+
+with $\mathbf{W}_p \in \mathbb{R}^{768 \times 256}$ and $\mathbf{E}_h \in \mathbb{R}^{64 \times
+256}$. Each finding $c$ owns a learned query $\mathbf{q}_c \in \mathbb{R}^{256}$, and the queries
+form $\mathbf{Q} \in \mathbb{R}^{14 \times 256}$. Multi-head cross-attention~\cite{vaswani} with $H
+= 8$ heads of width $d_k = 32$ lets each query collect evidence from the patches:
+\begin{equation}
+  \mathbf{A}_h =
+  \mathrm{softmax}\left(\frac{\mathbf{Q}\mathbf{W}_h^{Q}\left(\mathbf{K}\mathbf{W}_h^{K}\right)^{\top}}{\sqrt{d_k}}\right)
+  \label{eq:attn}
+\end{equation}
+\begin{equation}
+  \mathbf{O} = \left[\mathbf{A}_1\mathbf{V}\mathbf{W}_1^{V};\, \dots;\,
+  \mathbf{A}_H\mathbf{V}\mathbf{W}_H^{V}\right]\mathbf{W}^{O}
+  \label{eq:mha}
+\end{equation}
+
+Row $c$ of $\mathbf{A}_h \in \mathbb{R}^{14 \times 64}$ is the distribution of finding $c$'s
+attention over the 64 patches; averaged over the heads and reshaped to 8\ensuremath{\times}8, it
+gives the attention maps of Section~\ref{sec:5.6}. The attended features pass through a residual
+layer normalisation and a feed-forward block (256 \ensuremath{\rightarrow} 512
+\ensuremath{\rightarrow} 256, GELU):
+\begin{equation}
+  \mathbf{H} = \mathrm{LN}(\mathbf{Q} + \mathbf{O}), \quad \mathbf{H}' = \mathbf{H} + \mathrm{FFN}(\mathbf{H})
+  \label{eq:ffn}
+\end{equation}
+
+Row $c$ of $\mathbf{H}'$, written $\mathbf{h}'_c$, represents finding $c$. Each finding has its own
+linear classifier, and a linear skip path from the CLS token adds a global estimate:
+\begin{equation}
+  s_c = \mathbf{w}_c^{\top}\mathbf{h}'_c + b_c + \left(\mathbf{W}_s\tilde{\mathbf{c}} + \mathbf{b}_s\right)_c
+  \label{eq:logit}
+\end{equation}
+
+and the predicted probability is $p_c = \sigma(s_c)$. The skip path lets the head fall back to the
+global representation for findings that depend on the whole thorax, while the queries add localised
+evidence. Dropout of 0.1 is applied to the attention weights, after the attention output, inside the
+feed-forward block and on the CLS token of the skip path.
+
+Intuitively, each query is a learned prototype of what evidence for its finding looks like in the
+encoder's feature space. The scaled dot product with the 64 keys measures how strongly each region
+matches that evidence, the softmax turns the scores into weights that sum to one, and the weighted
+average of the values is the finding's own pooled representation. Mean pooling of the patch tokens
+corresponds to the special case of uniform weights (1/64 for every patch), and the CLS-token MLP
+ignores the patch tokens altogether; the head therefore generalises both baselines of
+Section~\ref{sec:3.6}, which is exactly what the ablation in Section~\ref{sec:5.5} tests. The head
+has 759,324 trainable parameters (828,956 for CheXFound, where $D = 1024$).
+
+\subsection{Training objective and optimisation}\label{sec:3.5}
+
+All heads and the fine-tuned network are trained with binary cross-entropy over the 14 findings,
+treated as independent binary problems:
+\begin{equation}
+  \mathcal{L} = -\frac{1}{NC}\sum_{i,c}\left[y_{ic}\log p_{ic} + \bar{y}_{ic}\log\bar{p}_{ic}\right]
+  \label{eq:bce}
+\end{equation}
+
+where $y_{ic} \in \{0, 1\}$ is the label of finding $c$ for image $i$, $\bar{y}_{ic} = 1 - y_{ic}$,
+$\bar{p}_{ic} = 1 - p_{ic}$ and $N$ the mini-batch size. No class weighting is used: the primary
+metric, AUROC, depends only on the ranking of the scores and is not affected by the label
+prevalence.
+
+The head is optimised with AdamW~\cite{adamw} and a cosine learning-rate schedule on mini-batches of
+cached tokens, in a shuffled order that depends on the seed. After every epoch the mean AUROC on the
+NIH validation set is computed; the weights of the best epoch are kept, and training stops when the
+validation mAUROC has not improved for five consecutive epochs (eight for the MLP heads). Model
+selection therefore uses the validation mAUROC, never the loss and never a test set. The exact
+settings are listed in Section~\ref{sec:4.5}.
+
+\subsection{Baselines}\label{sec:3.6}
+
+To isolate the effect of the head, we train two further heads on the same token cache: an MLP on the
+CLS token, and an MLP on the CLS token concatenated with the mean of the patch tokens, as in DINOv2
+linear evaluation~\cite{dinov2}. Both standardise their input with training-set statistics and use
+one hidden layer of 512 units with GELU and dropout 0.3; a linear head with the same standardisation
+is used in the cropping experiments. The same heads are applied to the CLS embeddings of three other
+frozen encoders --- ImageNet DenseNet-121 (1024-d), the CheXpert-trained DenseNet-121 of
+TorchXRayVision (1024-d; its weights trained on NIH labels are excluded to avoid label leakage) and
+BiomedCLIP (512-d) --- on full images, lung crops and their concatenation.

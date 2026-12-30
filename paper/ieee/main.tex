@@ -1,0 +1,53 @@
+%% Crop-then-Embed -- IEEE conference version (IEEEtran). Compile with pdfLaTeX (Overleaf default).
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{cite}
+\usepackage[hidelinks]{hyperref}
+\renewcommand{\arraystretch}{1.08}
+
+\begin{document}
+
+\title{Crop-then-Embed: Frozen Foundation-Model Tokens and a Label-Query Attention Head for Multi-Label Chest X-ray Classification}
+
+\author{\IEEEauthorblockN{Duong Bao Loc}
+\IEEEauthorblockA{\textit{International Bachelor's Program for Informatics} \\
+\textit{Yuan Ze University} \\
+Taoyuan, Taiwan}
+\and
+\IEEEauthorblockN{Hoang Vy Khang}
+\IEEEauthorblockA{\textit{International Bachelor's Program for Informatics} \\
+\textit{Yuan Ze University} \\
+Taoyuan, Taiwan}
+\and
+\IEEEauthorblockN{Naeem Ul Islam}
+\IEEEauthorblockA{\textbf{Advisor} \\
+\textit{International Bachelor's Program for Informatics} \\
+\textit{Yuan Ze University} \\
+Taoyuan, Taiwan}}
+
+\maketitle
+
+\begin{abstract}
+\input{sections/00_abstract}
+\end{abstract}
+
+\begin{IEEEkeywords}
+Chest X-ray, Foundation models, RAD-DINO, Attention pooling, Multi-label classification, External validation
+\end{IEEEkeywords}
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_method}
+\input{sections/04_experimental_setup}
+\input{sections/05_results}
+\input{sections/06_discussion}
+\input{sections/07_conclusion}
+
+\input{references}
+
+\end{document}

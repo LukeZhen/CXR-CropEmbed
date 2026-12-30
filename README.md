@@ -9,8 +9,9 @@ evaluated on the official NIH ChestX-ray14 split and externally on VinDr-CXR.**
 ![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C?logo=pytorch&logoColor=white)
 ![Kaggle](https://img.shields.io/badge/runs%20on-Kaggle%20T4-20BEFF?logo=kaggle&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-green)
+[![Paper](https://github.com/LukeZhen/CXR-CropEmbed/actions/workflows/paper.yml/badge.svg)](paper/)
 
-[Results](#results) · [How it works](#how-it-works) · [Reproduce](#reproduce-on-kaggle) · [Demo](#local-demo) · [Giải thích tiếng Việt](docs/GIAI_THICH_vi.md)
+[Paper (PDF)](paper/CropEmbed_conference.pdf) · [Results](#results) · [How it works](#how-it-works) · [Reproduce](#reproduce-on-kaggle) · [Demo](#local-demo) · [Giải thích tiếng Việt](docs/GIAI_THICH_vi.md)
 
 <img src="assets/results_overview.png" width="820" alt="Mean AUROC on NIH and VinDr for fine-tuning, MLP head and attention head">
 
@@ -143,9 +144,20 @@ CXR-CropEmbed/
 ├── demo/                   # offline Gradio app: X-ray → 14 probabilities + per-finding attention maps
 ├── results/                # result tables from the Kaggle runs (csv / txt)
 ├── assets/                 # README figures (+ the script that draws them)
-├── report/figures/         # paper figures
+├── paper/                  # LaTeX source of the paper (ieee/ 8-page, arxiv/ preprint) + compiled PDFs
+├── report/                 # build scripts for the paper, figures and study material; report/figures/
 └── docs/                   # Vietnamese run guide and explainer
 ```
+
+## Paper
+
+The paper is in [`paper/`](paper/): [conference version (8 pages)](paper/CropEmbed_conference.pdf) and [full preprint](paper/CropEmbed_preprint.pdf). Both LaTeX projects compile with pdfLaTeX:
+
+```bash
+cd paper/ieee && latexmk -pdf main.tex     # or: tectonic main.tex
+```
+
+GitHub Actions rebuilds both PDFs on every change to `paper/`. The LaTeX is generated from `report/build_paper_arxiv.py` with `python report/make_overleaf.py ieee public` (see [paper/README.md](paper/README.md)).
 
 ## Reproduce on Kaggle
 
