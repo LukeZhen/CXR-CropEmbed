@@ -1,0 +1,7 @@
+question,A,B,diff,ci_low,ci_high,p_value
+attention head vs CLS-only MLP,rad_dino+attn (full),rad_dino+mlp cls (full),0.02453307555198092,0.02225117055558626,0.02725962765391629,0.0
+mean patch tokens vs CLS only,rad_dino+mlp cls+meanpatch (full),rad_dino+mlp cls (full),0.013553121963078119,0.011490104830681611,0.015950640529025693,0.0
+attention vs mean pooling,rad_dino+attn (full),rad_dino+mlp cls+meanpatch (full),0.010979953588902802,0.00867452368285863,0.013405485415846899,0.0
+attention head vs previous best head,rad_dino+attn (full),rad_dino+mlp (full+crop),0.02385506702203599,0.02077438936941177,0.02735305033925451,0.0
+fine-tune vs attention head,finetune (full),rad_dino+attn (full),-0.017988169572808133,-0.021245646748583966,-0.015017264655054345,0.0
+ensemble vs fine-tune,ensemble attn+finetune (w=0.7),finetune (full),0.02572483056440178,0.023648817779239894,0.028088140743607014,0.0

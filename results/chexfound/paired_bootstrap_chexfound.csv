@@ -1,0 +1,9 @@
+question,dataset,A,B,diff,ci_low,ci_high,p_value
+CheXFound vs RAD-DINO (same head),NIH test (14),chexfound+attn s0,rad_dino+attn s0,-0.008337923453946128,-0.011354788462839164,-0.00559157232954988,0.0
+CheXFound vs RAD-DINO (same head),VinDr (9),chexfound+attn s0,rad_dino+attn s0,-0.021191644092615758,-0.02743905696248246,-0.015027207467615177,0.0
+CheXFound attn vs fine-tune,NIH test (14),chexfound+attn s0,finetune (full),0.009650246118862005,0.006425145525674017,0.013111226355415215,0.0
+CheXFound attn vs fine-tune,VinDr (9),chexfound+attn s0,finetune (full),0.010210963323636246,0.0025295158110299615,0.01828145806590038,0.014
+attention vs CLS-only MLP (CheXFound),NIH test (14),chexfound+attn s0,chexfound+mlp cls,0.02736355375400057,0.023734251252977547,0.030902296646232855,0.0
+attention vs CLS-only MLP (CheXFound),VinDr (9),chexfound+attn s0,chexfound+mlp cls,0.085800587391896,0.07766198714588152,0.09478576837299577,0.0
+two-encoder ensemble vs CheXFound,NIH test (14),ensemble chexfound+attn+rad_dino+attn s0,chexfound+attn s0,0.015870122945643383,0.014193806797028632,0.01757129956596924,0.0
+two-encoder ensemble vs CheXFound,VinDr (9),ensemble chexfound+attn+rad_dino+attn s0,chexfound+attn s0,0.029252346052746403,0.025204238211932625,0.0333632663432494,0.0

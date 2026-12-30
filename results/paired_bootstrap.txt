@@ -1,0 +1,9 @@
+question,A,B,diff,ci_low,ci_high,p_value
+RQ3: fine-tune vs best API head,finetune (full),rad_dino+mlp (full+crop),0.005866897449227859,0.002528447169774231,0.009437878952356553,0.002
+RQ1: crop for fine-tuning,finetune (crop),finetune (full),-0.0008153857452329882,-0.00393121259138002,0.001836384301130084,0.562
+"RQ1: crop, generic MLP",imagenet_densenet121+mlp (crop),imagenet_densenet121+mlp (full),0.010108424142991068,0.006331172616338801,0.013932270922411527,0.0
+"RQ1: crop, generic linear",imagenet_densenet121+linear (crop),imagenet_densenet121+linear (full),0.021432270461917313,0.01596470251854203,0.02665285019747436,0.0
+"RQ1: crop, RAD-DINO",rad_dino+mlp (crop),rad_dino+mlp (full),-0.0002462825582448813,-0.0008203220412066392,0.00037206732767826306,0.436
+"concat gain, MLP",rad_dino+mlp (full+crop),rad_dino+mlp (full),0.0006862313302529177,-0.0013323293164466982,0.002725835402250179,0.504
+"concat gain, linear",rad_dino+linear (full+crop),rad_dino+linear (full),0.017466526017669737,0.012831530962488902,0.022101560960956432,0.0
+RQ2: RAD-DINO vs BiomedCLIP,rad_dino+mlp (full+crop),biomedclip+mlp (full+crop),0.04625689924589049,0.041022866851593745,0.051512489087740976,0.0

@@ -1,0 +1,11 @@
+image,nih_labels
+00015956_010.png,Cardiomegaly|Effusion|Nodule
+00017405_017.png,Effusion
+00019919_016.png,Pneumothorax|Emphysema
+00019089_018.png,Effusion|Mass|Nodule
+00010568_007.png,Atelectasis|Effusion
+00020184_010.png,Infiltration|Pneumothorax|Emphysema
+00025707_018.png,Nodule
+00006329_014.png,Infiltration
+00028594_000.png,No Finding
+00021047_000.png,No Finding

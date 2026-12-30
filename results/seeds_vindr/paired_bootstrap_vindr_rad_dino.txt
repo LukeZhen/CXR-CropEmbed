@@ -1,0 +1,3 @@
+question,dataset,A,B,diff,ci_low,ci_high,p_value
+attention head vs fine-tune,VinDr (9),rad_dino+attn s0,finetune (full),0.031402607416252004,0.02364206419530041,0.039219612166233854,0.0
+ensemble vs fine-tune,VinDr (9),ensemble rad_dino+attn+finetune s0,finetune (full),0.04104343452048531,0.035125468615460245,0.04754618772026236,0.0

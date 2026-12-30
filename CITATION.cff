@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite it as below."
+title: "CXR-CropEmbed: Frozen Foundation-Model Embeddings with a Label-Query Attention Head for Chest X-ray Classification"
+authors:
+  - family-names: Duong
+    given-names: Bao Loc
+  - family-names: Hoang
+    given-names: Vy Khang
+date-released: 2026-11-20
+license: MIT

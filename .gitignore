@@ -1,0 +1,42 @@
+# private: signed bi-weekly reports, study plan, scoresheet, course templates
+reference/
+
+# course deliverables with student IDs / e-mails (keep local; figures are public)
+report/*.docx
+report/*.pptx
+report/*.pdf
+report/build_*_yzu.py
+report/assets/
+report/report_draft.md
+
+# large / regenerable artefacts
+*.npy
+*.npz
+*.zip
+*.pth
+results/**/*.pt
+results/demo_samples/
+results/**/__results___files/
+results/attn/cxr_api.py
+
+# VinDr-CXR images may not be redistributed
+demo/vindr_samples/
+**/vindr_samples/
+
+# python / jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+.env
+results/vindr_qc.png
+report/figures*/fig_vindr_row.png
+
+# duplicate colour themes of the paper figures
+report/figures_green/
+report/figures_navy/
+
+# paper sources with the authors' e-mails (the paper itself lives on Overleaf)
+report/build_paper_arxiv.py
+report/overleaf/
+report/overleaf_ieee/

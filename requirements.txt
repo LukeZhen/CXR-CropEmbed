@@ -1,0 +1,17 @@
+# core (src/cxr_api.py)
+torch>=2.0
+torchvision
+numpy
+pandas
+pillow
+scikit-learn
+matplotlib
+# encoders
+torchxrayvision        # PSPNet lung crop, xrv DenseNet
+transformers           # RAD-DINO
+open_clip_torch        # BiomedCLIP
+huggingface_hub
+safetensors            # CheXFound weights
+# tooling
+nbformat               # build_notebooks.py
+gradio                 # demo/
