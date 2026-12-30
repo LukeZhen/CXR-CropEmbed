@@ -30,10 +30,10 @@ GREEN, GREEN_D = "#4fa37a", "#2d6e4f"         # label queries
 GRAY, GRAY_D = "#8c8f94", "#5f6368"           # trainable head blocks
 HEADER = "#e6e7e9"
 ICON = FontProperties(family="Segoe UI Emoji")
-plt.rcParams.update({"font.family": "DejaVu Sans", "text.color": INK, "savefig.dpi": 300,
+plt.rcParams.update({"font.family": "DejaVu Sans", "text.color": INK, "savefig.dpi": 400,
                      "savefig.bbox": "tight", "figure.facecolor": "white"})
 
-fig = plt.figure(figsize=(16, 6.6))
+fig = plt.figure(figsize=(16 * 0.82, 6.6 * 0.82))
 ax = fig.add_axes([0, 0, 1, 1])
 ax.set_xlim(0, 16)
 ax.set_ylim(0, 6.6)
@@ -62,7 +62,7 @@ def icon(x, y, kind, size=15):
 
 
 def header(x, y, text):
-    rbox(x, y, len(text) * 0.094 + 0.4, 0.42, HEADER, "#7d8389", text, tc=INK, fs=11.5, shadow=False, r=0.04,
+    rbox(x, y, len(text) * 0.108 + 0.3, 0.42, HEADER, "#7d8389", text, tc=INK, fs=11.5, shadow=False, r=0.04,
          lw=1.0)
 
 
@@ -122,7 +122,7 @@ ax.add_patch(Rectangle((cx, cy), 1.25, 0.75, fc="#eef1f4", ec=EDGE, zorder=3))
 for yy in (cy, cy + 0.75):
     ax.add_patch(matplotlib.patches.Ellipse((cx + 0.625, yy), 1.25, 0.28, fc="#eef1f4", ec=EDGE, zorder=4 if yy > cy else 2))
 ax.text(cx + 0.625, cy + 0.33, "Token cache\nN × 65 × 768", ha="center", va="center", fontsize=8.8, zorder=5)
-ax.text(cx + 0.625, cy - 0.25, "half precision, reused by every run", ha="center", va="top", fontsize=8.2, color=INK2)
+ax.text(cx + 0.5, cy - 0.25, "half precision, reused by every run", ha="center", va="top", fontsize=8.2, color=INK2)
 
 # legend
 rbox(0.35, 0.45, 2.3, 1.05, "#fbf3ec", "#e3c9b4", shadow=False, r=0.06)
@@ -135,7 +135,7 @@ ax.text(1.0, 0.78, "Trainable", va="center", fontsize=10.5, fontweight="bold")
 ax.plot([9.35, 9.35], [0.3, 6.35], color="#b9bec4", lw=1.2)
 
 # =========================== Stage II ========================================================
-header(9.6, 6.0, "Stage II · Label-Query Attention Head (the only trained part)")
+header(9.5, 6.0, "Stage II · Label-Query Attention Head (trained)")
 
 # input token strip (bottom)
 ax.text(9.65, 0.62, "cached tokens", fontsize=8.5, color=INK2, va="center")
@@ -145,13 +145,13 @@ ax.text((11.06 + end) / 2, 0.3, "64 patch tokens", ha="center", va="top", fontsi
 
 # patch projection
 arrow(13.0, 0.8, 13.0, 1.22)
-rbox(11.95, 1.25, 2.1, 0.62, GRAY, GRAY_D, "LayerNorm + Linear 768→256\n+ position embedding", fs=8.8)
+rbox(11.95, 1.25, 2.1, 0.62, GRAY, GRAY_D, "LayerNorm + Linear\n768→256 + pos. emb.", fs=8.4)
 icon(13.95, 1.78, "trainable", 11)
 
 # label queries
-ax.text(9.65, 3.62, "label\nqueries", fontsize=8.5, color=GREEN_D, va="center", fontweight="bold")
+ax.text(9.65, 3.62, "label\nqueries", fontsize=7.6, color=GREEN_D, va="center", fontweight="bold")
 tokens(10.25, 3.48, [GREEN] * 6 + [None] + [GREEN] * 2, size=0.24)
-ax.text(11.4, 3.3, "q₁ … q₁₄  (14 × 256, learned)", ha="center", va="top", fontsize=8, color=GREEN_D)
+ax.text(11.22, 3.3, "q₁ … q₁₄  (14 × 256, learned)", ha="center", va="top", fontsize=8, color=GREEN_D)
 icon(10.37, 3.98, "trainable", 11)
 
 # cross attention
@@ -162,7 +162,7 @@ ax.text(13.08, 2.03, "K, V", fontsize=8, color=INK2, va="center")
 arrow(12.4, 3.45, 12.4, 2.98)
 ax.text(12.47, 3.18, "Q", fontsize=8, color=INK2, va="center")
 ax.text(13.0, 2.13, "", fontsize=1)
-ax.text(14.15, 2.58, "8 heads\nd = 256", fontsize=8, color=INK2, va="center")
+ax.text(14.15, 2.58, "8 heads\nd = 256", fontsize=7, color=INK2, va="center")
 
 # add&norm + ffn + per-label linear
 arrow(13.0, 2.97, 13.0, 4.03, rad=0.0)

@@ -1,5 +1,5 @@
 """
-Extra figures for paper v2 (300 dpi PNG, report/figures/):
+Extra figures for paper v2 (400 dpi PNG, report/figures/):
   fig_head_detail.png      the attention head layer by layer (panel (b) of diagrams/B_two_stage_and_head.png)
   fig_per_label_v2.png     per-label AUROC on NIH: fine-tune vs RAD-DINO attn vs CheXFound attn (dot plot)
   fig_shortcut_ptx.png     CheXFound's Pneumothorax query on a chest-drain image (from attn_maps_chexfound.png)
@@ -33,7 +33,7 @@ order = per["rad_dino+attn s0"].sort_values().index
 series = [("finetune (full)", "DenseNet-121 fine-tuned", ORANGE, "o"),
           ("chexfound+attn s0", "CheXFound + attention head", AQUA, "s"),
           ("rad_dino+attn s0", "RAD-DINO + attention head", BLUE, "D")]
-fig, ax = plt.subplots(figsize=(6.2, 5.2), dpi=300)
+fig, ax = plt.subplots(figsize=(6.2, 5.2), dpi=400)
 for k, lab in enumerate(order):
     vals = [per.loc[lab, c] for c, *_ in series]
     ax.plot([min(vals), max(vals)], [k, k], color=GRID, lw=2, zorder=1)

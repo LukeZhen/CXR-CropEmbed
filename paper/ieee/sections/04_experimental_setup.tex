@@ -16,31 +16,12 @@ radiologists. An image-level label is positive when at least two of the three ra
 the finding, which removes findings seen by a single reader. The images are processed exactly like
 the NIH images.
 
-Nine VinDr-CXR classes correspond to NIH findings. For eight of them a single NIH output is used;
-for the merged Nodule/Mass class the score is the larger of the Mass and Nodule probabilities. The
-remaining NIH findings --- Pneumonia, Edema, Emphysema and Hernia --- have no counterpart among the
-VinBigData classes and are not evaluated externally. To compare like with like, we also report
-NIH-9, the mean NIH test AUROC over the same nine findings. Atelectasis and Pneumothorax have fewer
-than 70 positives in VinDr-CXR, so their per-finding AUROC is noisy.
-
-\subsection{Research questions}\label{sec:4.2}
-
-The experiments are organised around five research questions, each answered in one part of
-Section~\ref{sec:5}:
-
-\begin{itemize}
-  \item{} \textbf{RQ1 --- Accuracy. }Does a label-query head on frozen RAD-DINO tokens outperform
-      end-to-end fine-tuning of DenseNet-121 on the official NIH split, and where does it stand
-      among published results? (Sections~\ref{sec:5.1} and~\ref{sec:5.2})
-  \item{} \textbf{RQ2 --- Generalisation. }Does the advantage hold on radiographs from other
-      hospitals, labelled by radiologists, without retraining? (Section~\ref{sec:5.3})
-  \item{} \textbf{RQ3 --- Robustness. }Is the result stable across random seeds, and do the models
-      make different errors that an ensemble can exploit? (Section~\ref{sec:5.4})
-  \item{} \textbf{RQ4 --- Ablation. }Which component causes the gain: the head design, the lung crop
-      or the choice of encoder? (Section~\ref{sec:5.5})
-  \item{} \textbf{RQ5 --- Interpretability. }Do the label queries attend to plausible regions, and
-      can their attention maps reveal shortcuts? (Section~\ref{sec:5.6})
-\end{itemize}
+Nine VinDr-CXR classes correspond to NIH findings. For eight of them a single NIH output is used.
+For the merged Nodule/Mass class the score is the larger of the Mass and Nodule probabilities.
+Pneumonia, Edema, Emphysema and Hernia have no counterpart among the VinBigData classes and are not
+evaluated externally. To compare like with like, we also report NIH-9, the mean NIH test AUROC over
+the same nine findings. Atelectasis and Pneumothorax have fewer than 70 positives in VinDr-CXR, so
+their AUROC values are noisy.
 
 \subsection{Evaluation protocol and metrics}\label{sec:4.4}
 
@@ -50,7 +31,6 @@ test image is scored above a negative one:
   \mathrm{AUROC}_c = \frac{1}{n_c^{+} n_c^{-}}\sum_{i,j}\mathrm{I}\left[p_{ic} > p_{jc}\right]
   \label{eq:auroc}
 \end{equation}
-
 where $\mathrm{I}[\cdot]$ is the indicator function, $i$ runs over the $n_c^{+}$ positive and $j$
 over the $n_c^{-}$ negative test images (ties count one half). The primary metric, mAUROC, is the
 unweighted mean over the 14 NIH findings or the 9 VinDr-CXR findings, so rare findings count as much
@@ -62,9 +42,8 @@ their mAUROCs, and
   p = 2\min\left(\hat{P}\left[\Delta^{(b)} \leq 0\right],\, \hat{P}\left[\Delta^{(b)} \geq 0\right]\right)
   \label{eq:pval}
 \end{equation}
-
 where $\hat{P}$ is the frequency over the 1,000 resamples. We report the observed difference with
-the 2.5--97.5 percentile interval of $\Delta^{(b)}$. Because the resamples are shared, the test
+the 2.5 to 97.5 percentile interval of $\Delta^{(b)}$. Because the resamples are shared, the test
 accounts for the correlation between two models scored on the same images.
 
 Four further rules complete the protocol. (i) The LQA heads are trained with three seeds and
@@ -78,15 +57,15 @@ each image, after centring each view by its dataset mean.
 \subsection{Implementation details}\label{sec:4.5}
 
 The code is a single Python module (PyTorch) from which every experiment notebook is generated, so
-all experiments share one implementation. All models were run on NVIDIA T4 GPUs with mixed
-precision. The LQA head uses AdamW (lr 5\ensuremath{\times}10\ensuremath{^{-4}}, weight decay 0.05)
-with a cosine schedule, at most 30 epochs, batch size 256, dropout 0.1 and early stopping with
-patience 5; the MLP heads use AdamW (lr 10\ensuremath{^{-3}}), and the fine-tuned DenseNet-121 uses
-Adam (lr 10\ensuremath{^{-4}}) with a one-cycle schedule for eight epochs. None of them was tuned on
-the test set; the LQA head's settings were fixed before its first run and were not tuned afterwards.
-CheXFound~\cite{chexfound} (ViT-L/16 with four register tokens and SwiGLU feed-forward layers) is
-built with the official DINOv2 code and loaded strictly from the released weights. Its input is
-512\ensuremath{\times}512 with per-image min--max scaling and ImageNet normalisation, as in the
-authors' evaluation transform; its 32\ensuremath{\times}32 patch grid is pooled to the same
-8\ensuremath{\times}8 grid and the register tokens are discarded, which gives the same 65-token
-layout as for RAD-DINO.
+all experiments share one implementation. The code is available at
+\url{https://github.com/LukeZhen/CXR-CropEmbed}. All models were run on NVIDIA T4 GPUs with mixed
+precision. The LQA head uses a learning rate of 5\ensuremath{\times}10\ensuremath{^{-4}}, weight
+decay 0.05, batch size 256 and at most 30 epochs; the MLP heads use 10\ensuremath{^{-3}} and the
+fine-tuned DenseNet-121 uses 10\ensuremath{^{-4}}. None of them was tuned on the test set; the LQA
+head's settings were fixed before its first run and were not tuned afterwards.
+CheXFound~\cite{chexfound} (ViT-L/16 with four register tokens~\cite{registers} and SwiGLU
+feed-forward layers) is built with the official DINOv2 code and loaded with the authors' pretrained
+weights. Its input is 512\ensuremath{\times}512 with per-image min-max scaling and ImageNet
+normalisation, as in the authors' evaluation transform; its 32\ensuremath{\times}32 patch grid is
+pooled to the same 8\ensuremath{\times}8 grid and the register tokens are discarded, which gives the
+same 65-token layout as for RAD-DINO.

@@ -1,5 +1,5 @@
 """
-Builds every figure used by the paper, slides and poster from results/ (300 dpi PNG).
+Builds every figure used by the paper, slides and poster from results/ (400 dpi PNG).
 
     python report/make_figures.py
 """
@@ -34,7 +34,7 @@ plt.rcParams.update({
     "axes.edgecolor": GRID, "axes.linewidth": 1, "xtick.color": INK2, "ytick.color": INK2,
     "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.8, "axes.axisbelow": True,
     "axes.spines.top": False, "axes.spines.right": False, "legend.frameon": False,
-    "savefig.dpi": 300, "savefig.bbox": "tight", "figure.facecolor": "white",
+    "savefig.dpi": 400, "savefig.bbox": "tight", "figure.facecolor": "white",
 })
 
 

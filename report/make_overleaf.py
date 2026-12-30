@@ -27,9 +27,9 @@ OUT = (os.path.join(HERE, "..", "paper", STYLE) if PUBLIC
        else os.path.join(HERE, "overleaf_ieee" if IEEE else "overleaf"))
 ZIP = None if PUBLIC else os.path.join(HERE, "CropEmbed_overleaf_IEEE.zip" if IEEE else "CropEmbed_overleaf.zip")
 # IEEE layout: figures/tables that span both columns; the rest fit one column
-IEEE_WIDE_FIGS = {"overview", "head", "data", "protocol", "results", "seeds", "crop", "attn14", "attn_top"}
+IEEE_WIDE_FIGS = {"detection", "overview", "head", "data", "protocol", "results", "seeds", "crop", "attn14", "attn_top"}
 IEEE_COL_FRAC = {"shortcut": 0.5}
-IEEE_WIDE_FRAC = {"overview": 0.68, "head": 0.72, "attn14": 0.66, "results": 0.88}
+IEEE_WIDE_FRAC = {"overview": 0.84, "head": 0.86, "attn14": 0.78, "detection": 0.90, "results": 0.95}
 IEEE_WIDE_TABS = {"related", "main", "settings"}
 COL_IN, TEXT_IN = 3.45, 7.0
 shutil.rmtree(OUT, ignore_errors=True)
@@ -41,7 +41,7 @@ if PUBLIC:
     ns["AUTHORS"] = [(n, "") for n, _ in ns["AUTHORS"]]
 import sys  # noqa: E402
 sys.path.insert(0, HERE)
-from paper_common import ADVISOR, REFS  # noqa: E402
+from paper_common import ADVISOR_MAIL, ADVISOR_NAME, REFS  # noqa: E402
 KEYS = {k for k, _ in REFS}
 
 # ---- text escaping -------------------------------------------------------------------------------------
@@ -95,7 +95,7 @@ def esc(s):
                 last = m.end()
             pieces.append(_esc_plain(seg[last:]))
             out.append("".join(pieces))
-    return "".join(out)
+    return re.sub(r"https://github\.com/[\w/-]+", lambda m: "\\url{" + m.group(0) + "}", "".join(out))
 
 
 def runs_tex(runs):
@@ -165,7 +165,7 @@ def section_refs(s):
 
 
 def h3(t):
-    L.append("\n\\paragraph{" + esc(t.rstrip(".")) + ".}")
+    L.append("\n\\paragraph{" + esc(t.rstrip(".")) + ("}" if IEEE else ".}"))       # IEEEtran adds its own colon
 
 
 def text(*runs):
@@ -184,9 +184,14 @@ def eq(tex, key):
     L.append("\\begin{equation}\n  " + tex + "\n  \\label{eq:" + key + "}\n\\end{equation}")
 
 
-def save_light(src, stem, max_w=2200, max_kb=700):
-    """Overleaf's free plan has a short compile timeout, and multi-MB RGBA PNGs blow it. Flatten to RGB,
-    cap the width (~300 dpi at full text width) and fall back to JPEG for photo-like figures."""
+DPI = 400
+LOW_DPI = []
+
+
+def save_light(src, stem, width_in, max_kb=1500):
+    """Store each figure at 400 dpi of its printed width (flattened to RGB; high-quality JPEG when a photo-like
+    PNG would be so large that it slows down the Overleaf compile)."""
+    max_w = round(DPI * width_in)
     from PIL import Image
     im = Image.open(src)
     if im.mode in ("RGBA", "LA", "P"):
@@ -198,18 +203,18 @@ def save_light(src, stem, max_w=2200, max_kb=700):
         im = im.convert("RGB")
     if im.width > max_w:
         im = im.resize((max_w, round(im.height * max_w / im.width)), Image.LANCZOS)
-    im.save(stem + ".png", optimize=True)
+    elif im.width < 0.99 * max_w:
+        LOW_DPI.append((os.path.basename(stem), round(im.width / width_in)))
+    im.save(stem + ".png", optimize=True, dpi=(DPI, DPI))
     if os.path.getsize(stem + ".png") <= max_kb * 1024:
         return os.path.basename(stem) + ".png"
     os.remove(stem + ".png")
-    im.save(stem + ".jpg", quality=92, subsampling=0, optimize=True)
+    im.save(stem + ".jpg", quality=95, subsampling=0, optimize=True, dpi=(DPI, DPI))
     return os.path.basename(stem) + ".jpg"
 
 
 def figure(key, path, width, caption):
     src = os.path.normpath(os.path.join(HERE, "figures", path))
-    name = save_light(src, os.path.join(OUT, "figures", key))
-    FIGFILES[key] = name
     env_ = "figure"
     if IEEE:
         wide = key in IEEE_WIDE_FIGS
@@ -217,6 +222,9 @@ def figure(key, path, width, caption):
                              else ("figure", IEEE_COL_FRAC.get(key, 1.0), "[!t]"))
     else:
         frac, where = min(1.0, round(width / 6.5, 3)), "[htbp]"
+    page_w = (7.16 if key in IEEE_WIDE_FIGS else 3.5) if IEEE else 6.5
+    name = save_light(src, os.path.join(OUT, "figures", key), frac * page_w)
+    FIGFILES[key] = name
     L.append(f"\n\\begin{{{env_}}}{where}\n  \\centering\n  \\includegraphics[width={frac}" +
              "\\linewidth]{figures/" + name + "}\n  \\caption{" + esc(caption) + "}\n  \\label{fig:" + key +
              f"}}\n\\end{{{env_}}}")
@@ -230,7 +238,8 @@ def table(key, caption, header, rows, widths, bold_rows=(), note=None, left_cols
     ncol = len(header)
     wide = IEEE and key in IEEE_WIDE_TABS
     width_in = (TEXT_IN if wide else COL_IN) if IEEE else 6.5
-    avail = width_in - ncol * 12 / 72.27                     # \tabcolsep = 6pt on each side
+    sep = 3 if IEEE and not wide else 6                      # \tabcolsep in pt, on each side of a column
+    avail = width_in - ncol * 2 * sep / 72.27
     s = avail / sum(widths) if IEEE else min(1.0, avail / sum(widths))
     spec = "".join((r">{\raggedright\arraybackslash}" if j < left_cols else r">{\centering\arraybackslash}") +
                    f"p{{{widths[j] * s:.2f}in}}" for j in range(ncol))
@@ -247,7 +256,7 @@ def table(key, caption, header, rows, widths, bold_rows=(), note=None, left_cols
 
     tenv = "table*" if wide else "table"
     out = [f"\n\\begin{{{tenv}}}[{'!t' if IEEE else 'htbp'}]", "  \\centering", "  \\caption{" + esc(caption) + "}",
-           "  \\label{tab:" + key + "}", "  \\footnotesize" if IEEE else "  \\small",
+           "  \\label{tab:" + key + "}", ("  \\footnotesize" if IEEE else "  \\small") + (r"\setlength{\tabcolsep}{3pt}" if sep == 3 else ""),
            "  \\begin{tabular}{" + spec + "}", "    \\toprule",
            "    " + row_tex(header, True), "    \\midrule"]
     out += ["    " + row_tex(r, i in bold_rows) for i, r in enumerate(rows)]
@@ -283,7 +292,7 @@ IEEE_DROP = [
     'text("The rest of the paper is organised', 'text("Crop-then-Embed builds on four lines of work',
     'text("The improvements in this line of work', 'text("Foundation models are usually evaluated',
     'text("The query mechanism goes back', 'text("Shortcuts are hard to detect',
-    'h2("2.5  Positioning of this work")', 'text(T("related") + " contrasts', 'table("related"',
+    'h2("2.5  Positioning of this work")', 'text(T("related") + " compares', 'table("related"',
     'text("Crop-then-Embed separates what is computed once', 'text("The design rests on two assumptions',
     'table("params"', 'figure("data"', 'table("mapping"', 'text("This section defines the data',
     'h2("4.3  Compared models")', 'text("All models are trained on the NIH training set and selected',
@@ -291,11 +300,13 @@ IEEE_DROP = [
     'figure("crop"', 'text(F("attn_top")', 'figure("attn_top"', 'figure("shortcut"',
     # second round, to reach 8 pages
     'figure("nih_label"', 'table("data"', 'h2("3.1  Problem formulation")', 'text("Let $',
-    'text("The end-to-end baseline fine-tunes all', 'text(F("agreement")',
+    'text(F("agreement")',
     # third round
     'h2("2.4  Lung cropping, generalisation and shortcuts")', 'text("Restricting the input to the lung field',
     'figure("vindr_label"', 'h2("6.1  Why the label-query head works")', 'text("The results support the view',
     'table("vindr"', 'table("encoder"',
+    # the baselines in III-E already pose these questions
+    'h2("4.2  Research questions")', 'text("The experiments are organised around five', 'bullets([[("RQ1',
 ]
 IEEE_SUBS = [
     (r'"tests\. " \+ T\("params"\) \+ " breaks the 759,324 .*?need only 3,584\."',
@@ -305,9 +316,8 @@ IEEE_SUBS = [
     (r'correspond to NIH findings \(" \+ T\("mapping"\) \+ "\)\. For eight', 'correspond to NIH findings. For eight'),
     (r'text\(F\("protocol"\) \+ " summarises the protocol\. For each finding', 'text("For each finding'),
     (r'T\("settings"\) \+ " lists the hyper-parameters\. None',
-     '"The LQA head uses AdamW (lr 5×10⁻⁴, weight decay 0.05) with a cosine schedule, at most 30 epochs, batch '
-     'size 256, dropout 0.1 and early stopping with patience 5; the MLP heads use AdamW (lr 10⁻³), and the '
-     'fine-tuned DenseNet-121 uses Adam (lr 10⁻⁴) with a one-cycle schedule for eight epochs. None'),
+     '"The LQA head uses a learning rate of 5×10⁻⁴, weight decay 0.05, batch size 256 and at most 30 epochs; the '
+     'MLP heads use 10⁻³ and the fine-tuned DenseNet-121 uses 10⁻⁴. None'),
     (r'text\(F\("seeds"\) \+ " shows every seed\. RAD-DINO', 'text("Across the three seeds, RAD-DINO'),
     (r'text\(F\("nih_label"\) \+ " breaks the comparison down by finding\. The LQA', 'text("Per finding, the LQA'),
     (r'T\("data"\) \+ " summarises the four sets\."', '""'),
@@ -319,12 +329,14 @@ IEEE_SUBS = [
      'text("As Section 5.5 shows'),
     (r'"\s*"Agreement between models is measured by the Spearman .*?findings\.', ''),
     (r',\s*"Future work: multi-layer tokens.*?bounding boxes\."', ''),
-    (r'\s*\["CheXpert DenseNet \+ MLP \(full\+crop\)", "frozen", "head", "0\.711", "0\.705–0\.716"\],', ''),
-    (r'\s*\["ImageNet DenseNet \+ MLP \(crop\)", "frozen", "head", "0\.747", "0\.742–0\.752"\],', ''),
-    (r'\s*\["BiomedCLIP \+ MLP \(full\+crop\)", "frozen", "head", "0\.756", "0\.751–0\.761"\],', ''),
-    (r'\s*\["RAD-DINO \+ MLP, CLS \(full\+crop\)", "frozen", "head", "0\.802", "0\.797–0\.807"\],', ''),
-    (r'\s*\["DenseNet-121 fine-tuned \(crop\)", "trained", "all", "0\.807", "0\.803–0\.811"\],', ''),
+    (r'\s*\["CheXpert DenseNet \+ MLP \(full\+crop\)", "frozen", "head", "0\.711", "0\.705 to 0\.716"\],', ''),
+    (r'\s*\["ImageNet DenseNet \+ MLP \(crop\)", "frozen", "head", "0\.747", "0\.742 to 0\.752"\],', ''),
+    (r'\s*\["BiomedCLIP \+ MLP \(full\+crop\)", "frozen", "head", "0\.756", "0\.751 to 0\.761"\],', ''),
+    (r'\s*\["RAD-DINO \+ MLP, CLS \(full\+crop\)", "frozen", "head", "0\.802", "0\.797 to 0\.807"\],', ''),
+    (r'\s*\["DenseNet-121 fine-tuned \(crop\)", "trained", "all", "0\.807", "0\.803 to 0\.811"\],', ''),
     (r'\[2\.75, 0\.75, 0\.9, 0\.75, 1\.1\], bold_rows=\(9, 10, 11\)\)', '[2.75, 0.75, 0.9, 0.75, 1.1], bold_rows=(4, 5, 6))'),
+    (r'(?<="0\.50"\]\],)\s*\[2\.5, 0\.8, 1\.4, 0\.8\]', ' [2.95, 0.7, 1.6, 0.85]'),
+    (r' Two of these were .{0,250}?"Hernia\.', ''),
     # fifth round: these two tables repeat panels (b) and (c) of the results figure
     (r'\(" \+ T\("vindr"\) \+\s*" and " \+ F\("results"\) \+ "b\)', '(" + F("results") + "b)'),
     (r'CheXFound tokens \(" \+ T\("encoder"\) \+ "\)\.', 'CheXFound tokens (" + F("results") + "c).'),
@@ -353,9 +365,15 @@ def ieee_body(src):
 
 exec(ieee_body(SRC[a1:body_end]) if IEEE else SRC[a1:body_end], env)
 L[:] = [section_refs(x) for x in L]
+# text that continues the sentence of an equation must not start a new (indented) paragraph
+for _k in range(1, len(L)):
+    if L[_k - 1].rstrip().endswith("\\end{equation}") and re.match(r"\s*[a-z]", L[_k]):
+        L[_k - 1], L[_k] = L[_k - 1].rstrip(), L[_k].lstrip()
 if IEEE:   # list only the references that the shorter text still cites
     _used = {k for grp in re.findall(r"\\cite\{([^}]+)\}", "\n".join(L) + abstract) for k in grp.split(",")}
     REFS = [r for r in REFS if r[0] in _used]
+    _cited = [k for grp in re.findall(r"\\cite\{([^}]+)\}", "\n".join(L)) for k in grp.split(",")]
+    REFS.sort(key=lambda r: _cited.index(r[0]))                 # numbered in the order of first citation
 
 # ---- assemble main.tex -----------------------------------------------------------------------------------
 title = esc(ns["TITLE"])
@@ -365,7 +383,7 @@ mails = (" & ".join(r"\texttt{" + esc(m) + "}" for _, m in ns["AUTHORS"]) + r" \
          if any(m for _, m in ns["AUTHORS"]) else "")
 bib = "\n".join(r"\bibitem{" + k + "} " + esc(r) for k, r in REFS)
 
-tex = r"""%% Crop-then-Embed -- arXiv-style preprint. Compile with pdfLaTeX (Overleaf default).
+tex = r"""%% Crop-then-Embed, arXiv-style preprint. Compile with pdfLaTeX (Overleaf default).
 \documentclass[10pt]{article}
 \usepackage[letterpaper,margin=1in,headsep=0.25in]{geometry}
 \usepackage[T1]{fontenc}
@@ -391,7 +409,7 @@ tex = r"""%% Crop-then-Embed -- arXiv-style preprint. Compile with pdfLaTeX (Ove
 \pagestyle{fancy}
 \fancyhf{}
 \renewcommand{\headrulewidth}{0pt}
-\fancyhead[C]{\scshape A Preprint -- """ + esc(ns["DATE"]) + r"""}
+\fancyhead[C]{\scshape A Preprint, """ + esc(ns["DATE"]) + r"""}
 \fancyfoot[C]{\thepage}
 
 \begin{document}
@@ -404,7 +422,8 @@ tex = r"""%% Crop-then-Embed -- arXiv-style preprint. Compile with pdfLaTeX (Ove
   \begin{tabular}{c@{\hspace{4em}}c}
     """ + authors + "\n    " + affil.replace("\n", "\n    ").rstrip() + "\n    " + mails + r"""
   \end{tabular}\par\vspace{8pt}
-  {\small\textbf{Advisor:} """ + esc(ADVISOR + ", " + ", ".join(ns["AFFIL"])) + r"""\par}
+  {\small\textbf{""" + esc(ADVISOR_NAME) + r"""}\textsuperscript{*}, """ + esc(", ".join(ns["AFFIL"])) + r"""\par
+  \textsuperscript{*}Corresponding author""" + (r": \texttt{" + esc(ADVISOR_MAIL) + "}" if ADVISOR_MAIL and not PUBLIC else "") + r"""\par}
 \end{center}
 \vspace{6pt}
 
@@ -431,15 +450,17 @@ tex = r"""%% Crop-then-Embed -- arXiv-style preprint. Compile with pdfLaTeX (Ove
 if IEEE:     # IEEE conference layout: IEEEtran, author blocks, IEEEkeywords, no running header
     kw = re.sub(r"\s*\\ensuremath\{\\cdot\}\s*", ", ", keywords).strip()
 
-    def author_block(name, mail=None, role=None):
-        lines = ([r"\textbf{" + role + "}"] if role else []) + \
-                [r"\textit{" + esc(ns["AFFIL"][0]) + "}", r"\textit{Yuan Ze University}", "Taoyuan, Taiwan"]
+    def author_block(name, mail=None, mark=""):
+        lines = [r"\textit{International Bachelor's Program}", r"\textit{for Informatics}", r"\textit{Yuan Ze University}", "Taoyuan, Taiwan"]
         if mail:
             lines.append(esc(mail))
-        return r"\IEEEauthorblockN{" + esc(name) + "}\n\\IEEEauthorblockA{" + " \\\\\n".join(lines) + "}"
+        return r"\IEEEauthorblockN{" + esc(name) + mark + "}\n\\IEEEauthorblockA{" + " \\\\\n".join(lines) + "}"
 
-    blocks = [author_block(n, m) for n, m in ns["AUTHORS"]] + [author_block(ADVISOR.replace("Prof. ", ""), role="Advisor")]
-    tex = r"""%% Crop-then-Embed -- IEEE conference version (IEEEtran). Compile with pdfLaTeX (Overleaf default).
+    blocks = [author_block(n, m) for n, m in ns["AUTHORS"]] + [
+        author_block(ADVISOR_NAME, "" if PUBLIC else ADVISOR_MAIL, r"\textsuperscript{*}")]
+    corr = (r"\thanks{\textsuperscript{*}Corresponding author: " + esc(ADVISOR_NAME) +
+            (" (" + esc(ADVISOR_MAIL) + ")" if ADVISOR_MAIL and not PUBLIC else "") + ".}")
+    tex = r"""%% Crop-then-Embed, two-column conference version (IEEEtran). Compile with pdfLaTeX (Overleaf default).
 \documentclass[conference]{IEEEtran}
 \IEEEoverridecommandlockouts
 \usepackage[T1]{fontenc}
@@ -454,7 +475,7 @@ if IEEE:     # IEEE conference layout: IEEEtran, author blocks, IEEEkeywords, no
 
 \begin{document}
 
-\title{""" + title + r"""}
+\title{""" + title + corr + r"""}
 
 \author{""" + "\n\\and\n".join(blocks) + r"""}
 
@@ -543,11 +564,11 @@ Compile with **pdfLaTeX** (the Overleaf default): Menu -> Compiler -> pdfLaTeX, 
 
 | File | Content |
 |---|---|
-| `main.tex` | packages, page style, title block, authors, advisor, keywords; `\input`s the rest |
+| `main.tex` | packages, page style, title block, authors, corresponding author, keywords; `\input`s the rest |
 | `sections/00_abstract.tex` | abstract |
 | `sections/01_...tex` to `07_...tex` | one file per section (Introduction ... Conclusion) |
 | `references.tex` | bibliography (`\bibitem{key}`); cite with `\cite{key}` |
-| `figures/` | all figures (PNG, 300 dpi) |
+| `figures/` | all figures (400 dpi at printed size) |
 
 Labels: figures `fig:<name>`, tables `tab:<name>`, equations `eq:<name>` -- e.g. `Figure~\ref{fig:attn14}`.
 Our own results are set in bold in every comparison table (`\textbf{...}`).
@@ -566,6 +587,8 @@ if ZIP:
             for fn in files:
                 p_ = os.path.join(root, fn)
                 z.write(p_, os.path.relpath(p_, OUT).replace(os.sep, "/"))
+if LOW_DPI:
+    print("figures whose source has fewer than 400 dpi at this size:", LOW_DPI)
 print(f"wrote {OUT}: main.tex + {len(chunks)} section files + abstract + references.tex, {len(FIGFILES)} figures, "
       f"{tex.count(chr(92) + 'begin{table}')} tables, {tex.count(chr(92) + 'begin{equation}')} equations, "
       f"{len(REFS)} references, {len(cites)} cited -> {ZIP}")

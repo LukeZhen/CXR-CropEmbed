@@ -4,11 +4,11 @@ Compile with **pdfLaTeX** (the Overleaf default): Menu -> Compiler -> pdfLaTeX, 
 
 | File | Content |
 |---|---|
-| `main.tex` | packages, page style, title block, authors, advisor, keywords; `\input`s the rest |
+| `main.tex` | packages, page style, title block, authors, corresponding author, keywords; `\input`s the rest |
 | `sections/00_abstract.tex` | abstract |
 | `sections/01_...tex` to `07_...tex` | one file per section (Introduction ... Conclusion) |
 | `references.tex` | bibliography (`\bibitem{key}`); cite with `\cite{key}` |
-| `figures/` | all figures (PNG, 300 dpi) |
+| `figures/` | all figures (400 dpi at printed size) |
 
 Labels: figures `fig:<name>`, tables `tab:<name>`, equations `eq:<name>` -- e.g. `Figure~\ref{fig:attn14}`.
 Our own results are set in bold in every comparison table (`\textbf{...}`).

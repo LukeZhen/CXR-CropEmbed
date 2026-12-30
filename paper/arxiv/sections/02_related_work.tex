@@ -10,71 +10,70 @@ ChestX-ray14 (Section~\ref{sec:2.1}), self-supervised foundation models for ches
 \subsection{Chest X-ray classification on ChestX-ray14}\label{sec:2.1}
 
 Wang et al.~\cite{wang} released ChestX-ray14 with labels mined from radiology reports and an
-official patient-wise test split, and reported 0.745 mean AUROC with an ImageNet ResNet-50.
+official test split by patient. Their ImageNet ResNet-50 reached a mean AUROC of 0.745.
 CheXNet~\cite{chexnet} fine-tuned a DenseNet-121~\cite{densenet} and reported 0.841, but on a random
-split that is not comparable with the official one. On the official split, Baltruschat et
-al.~\cite{baltruschat} compared architectures and the use of patient metadata (0.806 with a
-ResNet-38), and Guendel et al.~\cite{guendel} trained a DenseNet-121 on full-resolution images
-(0.807). SDFN~\cite{sdfn} fuses features of the full image and of a segmented lung crop (0.815), and
-DualCheXNet~\cite{dualchexnet} fuses two asymmetric networks (0.823). SwinCheX~\cite{swinchex}
-replaced the CNN by a Swin transformer (0.810), and Xiao et al.~\cite{mae} showed that
-masked-autoencoder pretraining of a ViT-S on chest radiographs reaches 0.823. A recent
-benchmark~\cite{seela} re-ran these recipes under one protocol and obtained 0.808 for DenseNet-121
---- the same value as our fine-tuning baseline --- and 0.828 for a fine-tuned EVA-X-S.
+split, so the number cannot be compared with results on the official one. Several later papers did
+use the official split. Baltruschat et al.~\cite{baltruschat} compared architectures and the use of
+patient metadata, with 0.806 for a ResNet-38. Guendel et al.~\cite{guendel} trained a DenseNet-121
+on full-resolution images (0.807). SDFN~\cite{sdfn} fuses features of the whole image and of a
+segmented lung crop (0.815), and DualCheXNet~\cite{dualchexnet} fuses two asymmetric networks
+(0.823). SwinCheX~\cite{swinchex} uses a Swin transformer in place of the CNN (0.810), and Xiao et
+al.~\cite{mae} reached 0.823 with a ViT-S pretrained on chest radiographs as a masked autoencoder. A
+recent benchmark~\cite{seela} trained such models again under one protocol. It obtained 0.808 for
+DenseNet-121, which is exactly the value of our fine-tuning baseline, and 0.828 for a fine-tuned
+EVA-X-S.
 
-The improvements in this line of work come from three sources: a stronger backbone (from ResNet and
-DenseNet to Swin transformers and ViTs), additional input such as a lung crop~\cite{sdfn} or patient
-metadata~\cite{baltruschat}, and better pretraining of the backbone~\cite{mae,evax}. In every case
-the whole network is optimised on the NIH training set, and every new design choice requires
-training it again. Two properties of the benchmark also matter when these numbers are compared.
-First, the labels were extracted from reports by natural-language processing rather than assigned by
-radiologists reading the images, so some of them are wrong or missing, which limits the attainable
-AUROC. Second, many papers evaluate on random splits of their own; results on different splits are
-not directly comparable, so we compare only with numbers obtained on the official test\_list.txt
-split (Section~\ref{sec:5.2}).
+The improvements in this line of work come from three sources: a stronger backbone, additional input
+such as a lung crop~\cite{sdfn} or patient metadata~\cite{baltruschat}, and better
+pretraining~\cite{mae,evax}. In every case the whole network is optimised on the NIH training set
+and has to be trained again for each new design. Two points should be kept in mind when the numbers
+are compared. The labels were extracted from reports by language processing and not assigned by
+radiologists looking at the images. A visual check of a sample found that many of them do not match
+the image~\cite{noise}, which limits the AUROC that any model can reach. In addition, many papers
+use random splits of their own. We therefore compare only with numbers obtained on the official
+test\_list.txt split (Section~\ref{sec:5.2}).
 
 \subsection{Foundation models for chest radiographs}\label{sec:2.2}
 
 DINOv2~\cite{dinov2} learns image features without labels by self-distillation between views of the
-same image. RAD-DINO~\cite{raddino} applies this recipe to chest radiographs from five public
-datasets (including NIH images, without labels) with a ViT-B/14~\cite{vit}, and showed that
-image-only pretraining matches or exceeds text-supervised encoders. CheXFound~\cite{chexfound}
-scales the backbone to ViT-L/16 at 512 px, and RayDINO~\cite{raydino} also uses DINOv2-style
-training on radiographs. EVA-X~\cite{evax} combines masked image modelling with contrastive learning
-and reports 0.833--0.835 on ChestX-ray14 after full fine-tuning. BiomedCLIP~\cite{biomedclip} is a
-vision--language model trained on figure--caption pairs from PubMed, of which only a fraction are
-radiographs. Sellergren et al.~\cite{sellergren} showed that frozen chest X-ray embeddings can be
-reused to train accurate classifiers for new tasks.
+same image. RAD-DINO~\cite{raddino} applies this method to chest radiographs with a
+ViT-B/14~\cite{vit}. Its five public training datasets include the NIH images, but not their labels,
+and the authors showed that pretraining on images alone can match or exceed encoders supervised with
+text. CheXFound~\cite{chexfound} uses a larger ViT-L/16 at 512 px, and RayDINO~\cite{raydino} also
+trains on radiographs in the style of DINOv2. EVA-X~\cite{evax} combines masked image modelling with
+contrastive learning and reports 0.833 to 0.835 on ChestX-ray14 after full fine-tuning.
+BiomedCLIP~\cite{biomedclip} is a vision-language model trained on figures and captions from PubMed,
+and only a fraction of these figures are radiographs.
 
-Foundation models are usually evaluated in one of two regimes. In linear probing the encoder is
-frozen and a linear classifier is fitted on its global embedding --- the CLS token or the average of
-the patch tokens~\cite{dinov2}. In fine-tuning all weights are updated for the target task. Probing
-isolates the quality of the representation but only sees one global vector per image; fine-tuning
-usually gives the best accuracy but turns the general-purpose encoder into a task-specific one. Our
-approach sits between the two: the encoder stays frozen as in probing, but the head reads all patch
-tokens and can therefore use spatial information that a global probe discards.
+Foundation models are usually evaluated in one of two ways. In linear probing the encoder is frozen
+and a linear classifier is fitted on a global embedding, which is either the CLS token or the
+average of the patch tokens~\cite{dinov2}. In fine-tuning all weights are updated for the target
+task. Probing measures the quality of the representation but sees one vector per image. Fine-tuning
+usually gives the best accuracy but turns a general encoder into one that serves a single task. Our
+approach lies between the two. The encoder stays frozen, as in probing, but the head reads all patch
+tokens and can use the spatial information that a global probe never sees.
 
 \subsection{Query-based heads and attention pooling}\label{sec:2.3}
 
-Global average pooling and CLS-token classifiers summarise an image in one vector.
-Query2Label~\cite{q2l} and ML-Decoder~\cite{mldecoder} instead give each label a learnable query
-that attends to the spatial feature map through a transformer decoder~\cite{vaswani}, which improved
-multi-label benchmarks on natural images. In chest radiography, CheXFound's GLoRI
-head~\cite{chexfound} combines label queries with a global token on a frozen encoder and improved
-over a linear probe by 3.1--3.2 AUROC points on CXR-LT and CheXpert. Gupta et al.~\cite{gupta}
-compared a linear head, an MLP and multi-layer attention pooling on a frozen RAD-DINO for MIMIC-CXR
-and found attention pooling best for every finding. Muthyala et al.~\cite{smallsig} showed with
-controlled perturbations that CLS-token probes of five frozen foundation models are near chance on
-small lesions while patch-level probes are not.
+A classifier on a pooled feature or a CLS token sees the image as one vector. Query2Label~\cite{q2l}
+and ML-Decoder~\cite{mldecoder} take another route: each label has a learnable query that attends to
+the spatial feature map through a transformer decoder~\cite{vaswani}, which improved multi-label
+benchmarks on natural images. For chest radiographs, the GLoRI head of CheXFound~\cite{chexfound}
+combines label queries with a global token on a frozen encoder and gained 3.1 to 3.2 AUROC points
+over a linear probe on CXR-LT and CheXpert. Gupta et al.~\cite{gupta} compared a linear head, an MLP
+and multi-layer attention pooling on a frozen RAD-DINO for MIMIC-CXR, and attention pooling was the
+best choice for every finding. Muthyala et al.~\cite{smallsig} used controlled perturbations on five
+frozen foundation models. Their CLS-token probes were near chance on small lesions, whereas probes
+on the patch tokens were not.
 
-The query mechanism goes back to the object queries of DETR~\cite{detr}, in which a fixed set of
+The query mechanism goes back to the object queries of DETR~\cite{detr}, where a fixed set of
 learned vectors attends to an image feature map and each vector specialises in one output. In
-multi-label classification the outputs are the labels: the query of a label learns which features
-are evidence for it, and its attention weights show where it looked. Compared with global pooling,
-this adds only the query vectors and one attention layer, but lets different labels use different
-parts of the image. Query2Label and ML-Decoder train this head together with the backbone; we use a
-single decoder layer, add a linear skip from the CLS token, and apply it to cached tokens of an
-encoder that is never updated.
+multi-label classification the outputs are the labels. The query of a label learns which features
+count as evidence for it, and its attention weights show where it looked. The extra cost over global
+pooling is one attention layer and the query vectors, and in return different labels can use
+different parts of the image. Query2Label and ML-Decoder train this head together with the backbone.
+We use a single decoder layer, add a linear path from the CLS token, and apply the head to cached
+tokens of an encoder that is never updated.
 
 \subsection{Lung cropping, generalisation and shortcuts}\label{sec:2.4}
 
@@ -87,21 +86,21 @@ VinDr-CXR~\cite{vindr} provides radiologist-labelled images from two Vietnamese 
 therefore a useful external test for models trained on NIH data.
 
 Shortcuts are hard to detect from accuracy alone, because a shortcut that is present in both the
-training and the test data raises the test score. Explanations that show where a model looks are one
-way to find them. A head that pools features through per-label attention produces such an
-explanation as part of its forward pass, without a separate saliency method; we use it in
-Section~\ref{sec:5.6}.
+training and the test data raises the test score. Showing where a model looks is one way to find
+them, and class activation maps~\cite{cam} are a well-known example. A head that pools features
+through per-label attention produces such a map as part of its forward pass, without a separate
+method. We use it in Section~\ref{sec:5.6}.
 
 \subsection{Positioning of this work}\label{sec:2.5}
 
-Table~\ref{tab:related} contrasts the closest methods along four axes: how the encoder is trained
-for the target task, how the classifier reads the encoder's features, whether results are reported
-on the official ChestX-ray14 split, and whether the model is tested on an external dataset.
-Fine-tuned CNNs and transformers report official-split results but train the whole network and read
-a single global vector. CheXFound's GLoRI head and the attention pooling of Gupta et al. read the
-patch tokens of a frozen encoder, but are evaluated on other datasets. To our knowledge, a frozen
-foundation encoder with a label-query head has not been evaluated on the official ChestX-ray14 split
-together with external validation; this is the gap our study addresses.
+Table~\ref{tab:related} compares the closest methods on four points: how the encoder is trained for
+the target task, how the classifier reads its features, whether results are reported on the official
+ChestX-ray14 split, and whether there is an external test. Fine-tuned CNNs and transformers report
+results on the official split, but they train the whole network and read a single global vector. The
+GLoRI head of CheXFound and the attention pooling of Gupta et al. read the patch tokens of a frozen
+encoder, but they were evaluated on other datasets. To our knowledge, a frozen foundation encoder
+with a label-query head has not yet been evaluated on the official ChestX-ray14 split together with
+an external test, and this is the gap that our study addresses.
 
 \begin{table}[htbp]
   \centering

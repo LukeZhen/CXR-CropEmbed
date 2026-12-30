@@ -2,37 +2,39 @@
 
 \subsection{Why the label-query head works}\label{sec:6.1}
 
-The results support the view that the main limitation of frozen encoders in our first version was
-the readout, not the features. The CLS token is trained to be invariant to crops and therefore
-summarises the global appearance of the radiograph; information about where an abnormality lies ---
-and whether it exists when it is small --- is weakened. Patch tokens retain this information, as the
-+0.014 gain of simple mean pooling shows, and label queries let each finding select the regions
-relevant to it (Figure~\ref{fig:attn14}). The largest per-finding gains on NIH are for Emphysema,
-Pneumothorax and Pleural thickening, which depend on local texture or on the periphery of the lungs,
-in line with the small-lesion analysis of Muthyala et al.~\cite{smallsig} and the attention-pooling
-results of Gupta et al.~\cite{gupta} on MIMIC-CXR.
+The results support the view that our first version was limited by the readout and not by the
+features of the encoder. DINO training makes the CLS token similar for different crops of an
+image~\cite{dino}. The token therefore describes the radiograph as a whole, and it carries less
+information about where an abnormality lies, or whether a small one is present at all. The patch
+tokens keep this information, as the gain of +0.014 from simple mean pooling shows, and the label
+queries let each finding select its own regions (Figure~\ref{fig:attn14}). On NIH the gains are
+largest for Emphysema, Pneumothorax and Pleural thickening, which depend on local texture or on the
+periphery of the lungs. This fits the small-lesion analysis of Muthyala et al.~\cite{smallsig} and
+the attention-pooling results of Gupta et al.~\cite{gupta} on MIMIC-CXR.
 
 \subsection{Generalisation and clinical implications}\label{sec:6.2}
 
-The advantage of the frozen encoder grows on external data (+0.018 on NIH, +0.031 on VinDr-CXR). A
-plausible explanation is that a fine-tuned network adapts all of its weights to the NIH acquisition
-conditions and to its noisy labels, whereas a frozen encoder pretrained on several hospitals keeps
-representations that transfer, and only 0.76 M parameters are fitted to NIH. For clinical use the
-framework has two practical properties: a new label set or a new site requires retraining only the
-head, not the encoder, and every prediction comes with a per-finding attention map that can reveal
-shortcuts such as chest drains before deployment.
+The margin over fine-tuning grows from +0.018 on NIH to +0.031 on VinDr-CXR. We did not test the
+cause, but a plausible explanation is that a fine-tuned network adapts all of its weights to the
+images and the noisy labels of one hospital, whereas RAD-DINO was pretrained on data from several
+sources and only 0.76 M parameters are fitted to NIH. Two properties are useful in practice. A new
+site or a new label set requires training the head again but not the encoder. In addition, every
+prediction comes with an attention map for its finding, which can help to notice shortcuts such as
+chest drains before a model is used.
 
 \subsection{Limitations and future work}\label{sec:6.3}
 
 \begin{itemize}
-  \item{} NIH labels are mined from reports and are noisy, which limits the measurable AUROC;
-      VinDr-CXR covers only 9 of the 14 findings and two classes have fewer than 70 positives.
+  \item{} NIH labels are mined from reports and are noisy~\cite{noise}, which limits the measurable
+      AUROC. VinDr-CXR covers only 9 of the 14 findings, and two of them have fewer than 70
+      positives.
   \item{} RAD-DINO and CheXFound saw NIH images (without labels) during self-supervised pretraining,
-      and the PSPNet was trained on a subset of NIH images; no encoder used NIH labels, but a domain
+      and the PSPNet was trained on a subset of NIH images. No encoder used NIH labels, but a domain
       advantage is possible.
-  \item{} The LQA head's hyper-parameters were not tuned, and CheXFound was used with its last layer only.
-  \item{} Attention maps are coarse (8\ensuremath{\times}8) and qualitative; they were not evaluated
-      against lesion annotations.
+  \item{} The hyper-parameters of the LQA head were not tuned, and CheXFound was used with its last
+      layer only.
+  \item{} Attention maps and the boxes derived from them are coarse (8\ensuremath{\times}8) and
+      qualitative. They were not evaluated against lesion annotations.
   \item{} Fine-tuning was run with one seed and without extensive tuning.
   \item{} Future work: multi-layer tokens, a finer token grid, DeLong tests, calibration on the
       external site, and quantitative evaluation of the attention maps with VinDr-CXR bounding

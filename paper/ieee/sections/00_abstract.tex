@@ -1,18 +1,14 @@
-Multi-label chest X-ray classification is usually solved by fine-tuning a whole convolutional
-network, which retrains every weight for each new configuration and compresses each radiograph into
-one global feature vector. We present Crop-then-Embed, a two-stage framework in which a frozen
-self-supervised foundation model is run once to cache patch-level tokens, and only a small
-classification head is trained afterwards. The framework has three components: (1) a token cache
-that stores the CLS token and an 8\ensuremath{\times}8 grid of pooled patch tokens from RAD-DINO for
-every image, so that every later experiment reuses the same features; (2) a label-query attention
-(LQA) head, in which each of the 14 findings owns a learned query that cross-attends to the patch
-tokens, recovering the spatial evidence that a CLS-token classifier discards; and (3) a strict
-evaluation protocol on the official NIH ChestX-ray14 split with patient-wise validation, three
-random seeds, paired bootstrap tests and external validation on radiologist-labelled VinDr-CXR
-images from Vietnam. The LQA head reaches a mean AUROC of 0.827 \ensuremath{\pm} 0.001 (vs. 0.808
-for end-to-end DenseNet-121 fine-tuning; paired bootstrap p < 0.001) and improves all 14 findings,
-while training only 0.76 M parameters. Without any retraining it reaches 0.906 on VinDr-CXR (vs.
-0.873), so the advantage grows off-site. Under the same head, RAD-DINO outperforms the larger
-CheXFound encoder (0.818), and a validation-weighted ensemble of the two frozen encoders reaches
-0.834 on NIH and 0.915 on VinDr-CXR. Attention maps of the label queries localise plausible regions
-and also reveal a chest-drain shortcut for pneumothorax.
+Most multi-label chest X-ray classifiers fine-tune a whole convolutional network and describe each
+radiograph with a single global feature vector. We study a lighter alternative called
+Crop-then-Embed. A frozen self-supervised encoder, RAD-DINO, processes every image once, and we keep
+its CLS token together with an 8\ensuremath{\times}8 grid of pooled patch tokens. The only trained
+part is a label-query attention (LQA) head with 0.76 M parameters, in which each of the 14 findings
+has its own learned query that gathers evidence from the patch tokens. On the official NIH
+ChestX-ray14 test split the head reaches a mean AUROC of 0.827 \ensuremath{\pm} 0.001 over three
+seeds, while an end-to-end fine-tuned DenseNet-121 reaches 0.808 (paired bootstrap p < 0.001), and
+the head is better on all 14 findings. We then apply the same models, without retraining, to
+VinDr-CXR images from Vietnam that were labelled by radiologists. The scores are 0.906 and 0.873, so
+the gap widens outside the training hospital. With the same head, the larger CheXFound encoder
+reaches 0.818, and a validation-weighted ensemble of the two frozen encoders reaches 0.834 on NIH
+and 0.915 on VinDr-CXR. The attention maps of the queries often point to plausible regions, and they
+also exposed one case in which the pneumothorax query relied on a chest drain.

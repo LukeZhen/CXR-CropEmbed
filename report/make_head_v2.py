@@ -28,10 +28,10 @@ HEADER = "#e6e7e9"
 ICON = FontProperties(family="Segoe UI Emoji")
 LABELS = ["Atelectasis", "Cardiomegaly", "Effusion", "Infiltration", "Mass", "Nodule", "Pneumonia",
           "Pneumothorax", "Consolidation", "Edema", "Emphysema", "Fibrosis", "Pleural thick.", "Hernia"]
-plt.rcParams.update({"font.family": "DejaVu Sans", "text.color": INK, "savefig.dpi": 300,
+plt.rcParams.update({"font.family": "DejaVu Sans", "text.color": INK, "savefig.dpi": 400,
                      "savefig.bbox": "tight", "figure.facecolor": "white"})
 
-fig = plt.figure(figsize=(17, 8.2))
+fig = plt.figure(figsize=(17 * 0.85, 8.2 * 0.85))
 ax = fig.add_axes([0, 0, 1, 1])
 ax.set_xlim(0, 17)
 ax.set_ylim(0, 8.2)
@@ -72,10 +72,10 @@ def strip(x, y, colors, size=0.2, gap=0.035, vertical=False, z=5):
         ax.add_patch(Rectangle((xx, yy), size, size, fc=c, ec="white", lw=0.7, zorder=z))
 
 
-header(0.2, 7.6, "Label-Query Attention (LQA) Head  ·  the only trained module  ·  0.76 M parameters", 8.4)
+header(0.2, 7.6, "Label-Query Attention (LQA) Head  ·  the only trained module  ·  0.76 M parameters", 9.6)
 
 # ---------------- input: cached tokens ---------------------------------------------------------
-ax.text(1.25, 7.05, "cached tokens  T ∈ ℝ⁶⁵ˣ⁷⁶⁸", ha="center", fontsize=9.5, fontweight="bold")
+ax.text(1.35, 7.05, "cached tokens  T ∈ ℝ⁶⁵ˣ⁷⁶⁸", ha="center", fontsize=9.5, fontweight="bold")
 gx, gy, gs = 0.35, 4.75, 0.25
 rng = np.random.RandomState(5)
 for i in range(8):
@@ -168,7 +168,7 @@ ax.text(16.47, 3.25, "illustrative output", ha="center", fontsize=7.5, color=INK
 
 # ---------------- bottom: per-label attention maps on real test images -------------------------
 ax.plot([0.2, 16.95], [2.85, 2.85], color="#c9cdd2", lw=1.0)
-header(0.2, 2.25, "Per-finding attention maps (mean over heads, 8×8 → image)", 7.0)
+header(0.2, 2.25, "Per-finding attention maps (mean over heads, 8×8 → image)", 7.1)
 a = Image.open(ATTN)
 w, h = a.size
 names = ["Cardiomegaly", "Effusion", "Pneumothorax", "Mass"]
@@ -181,9 +181,8 @@ for k, nm in enumerate(names):
     ax.text(xx + 1.02, 2.3, f"q: {nm}", ha="center", fontsize=9, fontweight="bold", color=GREEN_D)
 ax.add_patch(FancyArrowPatch((9.2, 3.75), (8.6, 2.5), arrowstyle="-|>", mutation_scale=12, lw=1.2, color=INK2,
                              ls="--", zorder=6, connectionstyle="arc3,rad=0.15"))
-ax.text(0.35, 1.55, "Rows of A show where each finding's query\npooled evidence from — the heart for "
-        "Cardiomegaly,\nthe costophrenic angle for Effusion, the hila\nfor Mass. Maps are coarse (8×8) and\n"
-        "qualitative, not lesion segmentations.", fontsize=8.8, va="top", color=INK2, linespacing=1.45)
+ax.text(0.35, 1.55, "Each row of A shows where the query of one finding\npooled its evidence: the heart for Cardiomegaly, the\ncostophrenic angle for Effusion and the hila for Mass.\n"
+        "The maps are coarse (8×8) and qualitative. They are\nnot lesion segmentations.", fontsize=8.8, va="top", color=INK2, linespacing=1.45)
 
 out = os.path.join(OUT, "fig2_head_v2.png")
 fig.savefig(out)

@@ -1,10 +1,12 @@
 """Shared metadata of the paper, used by build_paper_yzu.py, build_paper_arxiv.py and make_overleaf.py."""
 
-ADVISOR = "Prof. Naeem Ul Islam"
+ADVISOR = "Prof. Naeem Ul Islam"          # cover page of the YZU format
+ADVISOR_NAME = "Naeem Ul Islam"           # author block; corresponding author
 try:                                   # e-mails live in a git-ignored file; public builds simply omit them
     from authors_private import EMAILS
 except ImportError:
     EMAILS = {}
+ADVISOR_MAIL = EMAILS.get(ADVISOR_NAME, "")
 
 REFS = [
     ("wang", "X. Wang, Y. Peng, L. Lu, Z. Lu, M. Bagheri, and R. M. Summers, \"ChestX-ray8: Hospital-scale chest "
@@ -27,7 +29,7 @@ REFS = [
             "disease classification,\" in Proc. WACV, 2023."),
     ("evax", "J. Yao et al., \"EVA-X: A foundation model for general chest X-ray analysis with self-supervised "
              "learning,\" arXiv:2405.05237, 2024."),
-    ("seela", "A. Seelaboyina and I. Khan, \"Is a CNN–Transformer ensemble worth it when a chest X-ray foundation "
+    ("seela", "A. Seelaboyina and I. Khan, \"Is a CNN-Transformer ensemble worth it when a chest X-ray foundation "
               "model is available?\" arXiv:2611.13014, 2026."),
     ("dinov2", "M. Oquab et al., \"DINOv2: Learning robust visual features without supervision,\" TMLR, 2024."),
     ("raddino", "F. Pérez-García et al., \"Exploring scalable medical image encoders beyond text supervision,\" "
@@ -73,7 +75,44 @@ REFS = [
     ("efron", "B. Efron and R. J. Tibshirani, An Introduction to the Bootstrap. Chapman & Hall, 1993."),
     ("detr", "N. Carion, F. Massa, G. Synnaeve, N. Usunier, A. Kirillov, and S. Zagoruyko, \"End-to-end object "
              "detection with transformers,\" in Proc. ECCV, 2020."),
+    ("delciello", "A. del Ciello, P. Franchi, A. Contegiacomo, G. Cicchetti, L. Bonomo, and A. R. Larici, \"Missed lung "
+                  "cancer: when, where, and why?\" Diagnostic and Interventional Radiology, vol. 23, no. 2, "
+                  "pp. 118–126, 2017."),
+    ("imagenet", "J. Deng, W. Dong, R. Socher, L.-J. Li, K. Li, and L. Fei-Fei, \"ImageNet: A large-scale hierarchical "
+                 "image database,\" in Proc. CVPR, 2009."),
+    ("noise", "L. Oakden-Rayner, \"Exploring large scale public medical image datasets,\" arXiv:1907.12720, 2019."),
+    ("chexpert", "J. Irvin et al., \"CheXpert: A large chest radiograph dataset with uncertainty labels and expert "
+                 "comparison,\" in Proc. AAAI, 2019."),
+    ("mimic", "A. E. W. Johnson et al., \"MIMIC-CXR-JPG, a large publicly available database of labeled chest "
+              "radiographs,\" arXiv:1901.07042, 2019."),
+    ("cxrlt", "G. Holste et al., \"Towards long-tailed, multi-label disease classification from chest X-ray: Overview "
+              "of the CXR-LT challenge,\" Medical Image Analysis, art. 103224, 2024."),
+    ("dino", "M. Caron et al., \"Emerging properties in self-supervised vision transformers,\" in Proc. ICCV, 2021."),
+    ("adam", "D. P. Kingma and J. Ba, \"Adam: A method for stochastic optimization,\" in Proc. ICLR, 2015."),
+    ("onecycle", "L. N. Smith and N. Topin, \"Super-convergence: Very fast training of neural networks using large "
+                 "learning rates,\" arXiv:1708.07120, 2017."),
+    ("registers", "T. Darcet, M. Oquab, J. Mairal, and P. Bojanowski, \"Vision transformers need registers,\" in Proc. "
+                  "ICLR, 2024."),
+    ("cam", "B. Zhou, A. Khosla, A. Lapedriza, A. Oliva, and A. Torralba, \"Learning deep features for discriminative "
+            "localization,\" in Proc. CVPR, 2016."),
 ]
+
+
+def _in_citation_order(refs):
+    """Number the references in the order in which the text (build_paper_arxiv.py) first cites them."""
+    import os
+    import re
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "build_paper_arxiv.py"), encoding="utf-8").read()
+    src = src[src.index('h1("1  Introduction")'):src.index('h1("References")')]
+    order = []
+    for grp in re.findall(r'\bc\(((?:"\w+"(?:,\s*)?)+)\)', src):
+        order += [k for k in re.findall(r'"(\w+)"', grp) if k not in order]
+    keys = [k for k, _ in refs]
+    assert sorted(order) == sorted(keys), set(order) ^ set(keys)
+    return sorted(refs, key=lambda r: order.index(r[0]))
+
+
+REFS = _in_citation_order(REFS)
 
 
 # ---- LaTeX -> MathML for the Word builders --------------------------------------------------------
@@ -173,3 +212,21 @@ def tex2omml(tex):
         for j, n in enumerate(new):
             parent.insert(i + j, n)
     return om
+
+
+def keep_full_resolution(doc):
+    """Word otherwise downsamples pictures to about 200 dpi when it saves or exports a PDF."""
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from lxml import etree
+    st = doc.settings.element
+    if st.find(qn("w:doNotAutoCompressPictures")) is None:
+        el = OxmlElement("w:doNotAutoCompressPictures")
+        after = [st.find(qn("w:" + t)) for t in ("compat", "rsids", "themeFontLang", "clrSchemeMapping", "decimalSymbol")]
+        nxt = next((a for a in after if a is not None), None)
+        nxt.addprevious(el) if nxt is not None else st.append(el)
+    w14 = "http://schemas.microsoft.com/office/word/2010/wordml"
+    for old in st.findall(f"{{{w14}}}defaultImageDpi"):
+        st.remove(old)
+    d = etree.SubElement(st, f"{{{w14}}}defaultImageDpi", nsmap={"w14": w14})
+    d.set(f"{{{w14}}}val", "32767")

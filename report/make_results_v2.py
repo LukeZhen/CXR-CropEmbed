@@ -18,10 +18,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 INK, INK2, GRID = "#0b0b0b", "#52514e", "#e4e3df"
 BLUE, ORANGE, AQUA, GRAY = "#2a78d6", "#eb6834", "#1baf7a", "#8d8c86"
 plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10, "text.color": INK, "axes.labelcolor": INK2,
-                     "axes.edgecolor": INK2, "xtick.color": INK2, "ytick.color": INK2, "savefig.dpi": 300,
+                     "axes.edgecolor": INK2, "xtick.color": INK2, "ytick.color": INK2, "savefig.dpi": 400,
                      "savefig.bbox": "tight", "figure.facecolor": "white"})
 
-fig, axs = plt.subplots(1, 3, figsize=(17, 5.6), gridspec_kw={"width_ratios": [1.35, 1, 1]})
+fig, axs = plt.subplots(1, 3, figsize=(12.4, 4.7), gridspec_kw={"width_ratios": [1.2, 1, 1.45]})
 
 # (a) NIH, all model families ------------------------------------------------------------------
 rows = [  # name, value, low, high, colour
@@ -45,10 +45,10 @@ ax.set_yticks(y, [r[0] for r in rows], fontsize=9.5)
 ax.set_xlim(0.69, 0.85)
 ax.axvline(0.808, color=ORANGE, ls="--", lw=1, zorder=2)
 ax.set_xlabel("mean AUROC, NIH official test (14 findings)")
-ax.set_title("(a)  Frozen encoder + LQA head vs. fine-tuning", loc="left", fontsize=11.5, fontweight="bold")
+ax.set_title("(a)  Model families, NIH test", loc="left", fontsize=11.5, fontweight="bold")
 handles = [plt.Rectangle((0, 0), 1, 1, color=c) for c in (AQUA, ORANGE, BLUE, GRAY)]
 ax.legend(handles, ["frozen + MLP on CLS", "end-to-end fine-tuning", "frozen + LQA head", "ensemble"],
-          loc="lower right", fontsize=8.5, frameon=False)
+          loc="upper center", bbox_to_anchor=(0.42, -0.14), ncol=2, fontsize=8.5, frameon=False)
 
 # (b) NIH-9 -> VinDr-9 -------------------------------------------------------------------------
 ax = axs[1]
@@ -65,13 +65,13 @@ for k, (n, a, b, col) in enumerate(dumb):
 ax.set_yticks(range(len(dumb)), [d[0] for d in dumb], fontsize=9.5)
 ax.set_xlim(0.78, 0.94)
 ax.set_xlabel("mean AUROC, 9 shared findings")
-ax.set_title("(b)  External validation: NIH (○) → VinDr-CXR (●)", loc="left", fontsize=11.5, fontweight="bold")
+ax.set_title("(b)  NIH (○) to VinDr-CXR (●)", loc="left", fontsize=11.5, fontweight="bold")
 ax.text(0.935, 0.55, "trained on NIH only,\napplied unchanged", fontsize=8.5, color=INK2, ha="right",
         va="center", style="italic")
 
 # (c) head ablation on two encoders -------------------------------------------------------------
 ax = axs[2]
-heads = ["MLP on CLS", "MLP on CLS\n+ mean patch", "LQA head"]
+heads = ["MLP\nCLS", "MLP, CLS +\nmean patch", "LQA\nhead"]
 rd, cf = [0.801, 0.815, 0.827], [0.790, 0.803, 0.818]
 x = np.arange(3)
 w = 0.36
@@ -80,15 +80,11 @@ b2 = ax.bar(x + w / 2 + 0.01, np.array(cf) - 0.77, w, bottom=0.77, color=AQUA, l
 for bars, vals in ((b1, rd), (b2, cf)):
     for bar, v in zip(bars, vals):
         ax.text(bar.get_x() + bar.get_width() / 2, v + 0.0012, f"{v:.3f}", ha="center", fontsize=8.5)
-ax.axhline(0.808, color=ORANGE, ls="--", lw=1.2, zorder=2)
-ax.text(-0.55, 0.8088, "fine-tuning 0.808", fontsize=8.5, color=ORANGE, ha="left", va="bottom")
-ax.annotate("", xy=(2 - w / 2 - 0.01, 0.8305), xytext=(0 - w / 2 - 0.01, 0.8045),
-            arrowprops=dict(arrowstyle="->", color=INK2, lw=1.2, connectionstyle="arc3,rad=-0.25"))
-ax.text(0.55, 0.829, "+0.025", fontsize=10, fontweight="bold", color=BLUE)
-ax.set_xticks(x, heads, fontsize=9.5)
-ax.set_ylim(0.77, 0.84)
+ax.axhline(0.808, color=ORANGE, ls="--", lw=1.2, zorder=2, label="DenseNet-121 fine-tuned (0.808)")
+ax.set_xticks(x, heads, fontsize=9)
+ax.set_ylim(0.77, 0.85)
 ax.set_ylabel("mean AUROC, NIH test")
-ax.set_title("(c)  Same tokens, different heads", loc="left", fontsize=11.5, fontweight="bold")
+ax.set_title("(c)  Same tokens, three heads", loc="left", fontsize=11.5, fontweight="bold")
 ax.legend(loc="upper left", fontsize=8.5, frameon=False)
 
 for a in axs:
@@ -97,7 +93,7 @@ for a in axs:
     for s in ("top", "right"):
         a.spines[s].set_visible(False)
     a.tick_params(length=0)
-fig.tight_layout(w_pad=2.5)
+fig.tight_layout(w_pad=1.6)
 out = os.path.join(HERE, "figures", "fig_results_v2.png")
 fig.savefig(out)
 print("wrote", out)
